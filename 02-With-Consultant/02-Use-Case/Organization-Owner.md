@@ -556,7 +556,7 @@ Hubungan pada matriks merupakan referensi proses lintas aktor, bukan relasi UML 
 
 ## 4. Aturan Periode Paket dan Pengguna
 
-- Masa paket Basic dan Professional adalah 12 bulan sejak pembayaran terverifikasi dan paket diaktifkan.
+- Masa paket Basic dan Professional adalah 12 bulan sejak pembayaran terverifikasi dan paket diaktifkan. Paket reguler baru yang diterbitkan Admin mengikuti periode, kuota, dan fitur pada katalog saat checkout; haknya aktif setelah pembayaran terverifikasi.
 - Kuota tahunan dihitung untuk periode aktif tersebut, bukan berdasarkan tahun kalender.
 - Basic menyediakan 5 dokumen dan hanya 1 User Induk.
 - Professional menyediakan 10 dokumen dan 3 pengguna total: 1 User Induk serta maksimal 2 Karyawan.

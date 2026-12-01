@@ -25,6 +25,10 @@ Referensi use case: `UI-08.1` sampai `UI-08.8`, `UA-05`, `UA-06.5`, dan `UK-02`.
 
 Periode Basic dan Professional dihitung dari tanggal pembayaran terverifikasi dan paket diaktifkan, bukan berdasarkan tahun kalender.
 
+Keempat paket di atas adalah paket awal, bukan batas kode paket pada database. Admin dapat membuat paket reguler berharga tetap dengan kode dan nama unik, segmen, periode, kuota dokumen, kuota kursi termasuk User Induk, fitur Local File, Pustaka Pembanding, multi-pengguna, serta dukungan add-on. Paket baru disimpan sebagai DRAFT dan tidak terlihat oleh pengguna. Penerbitan memerlukan harga IDR positif yang berlaku untuk paket berbayar, kuota dokumen valid, kursi minimal satu, dan kesesuaian fitur multi-pengguna dengan kursi. Hanya paket PUBLISHED non-custom yang tersedia untuk checkout mandiri; paket INACTIVE tidak menerima pembelian baru. Free tetap Rp0; Enterprise/Custom tetap melalui quotation.
+
+Admin menyimpan perubahan konfigurasi sebagai versi katalog berikutnya. Harga lama disimpan pada riwayat harga, sedangkan payment membekukan nominal checkout dan subscription membekukan kuota serta fitur saat aktivasi. Perubahan katalog tidak mengubah hak langganan yang telah aktif.
+
 ## 3. Flow Memilih Paket
 
 ```mermaid
@@ -38,6 +42,8 @@ flowchart TD
     PLAN_BASIC --> PLAN_CHECKOUT[Lanjut ke checkout paket reguler]
     PLAN_SELECT -- "Professional" --> PLAN_PRO[Siapkan pesanan Professional]
     PLAN_PRO --> PLAN_CHECKOUT
+    PLAN_SELECT -- "Paket reguler baru terbit" --> PLAN_NEW[Siapkan pesanan dari konfigurasi dan harga aktif]
+    PLAN_NEW --> PLAN_CHECKOUT
     PLAN_SELECT -- "Enterprise/Custom" --> PLAN_CUSTOM[Arahkan ke form kebutuhan khusus]
     PLAN_CUSTOM --> PLAN_CUSTOM_FLOW([Lanjut ke Flow Enterprise/Custom])
 
@@ -45,17 +51,17 @@ flowchart TD
     classDef process fill:#eff6ff,stroke:#3b82f6,color:#0f172a;
     classDef decision fill:#fef3c7,stroke:#d97706,color:#0f172a;
     class PLAN_START,PLAN_END,PLAN_CUSTOM_FLOW startend;
-    class PLAN_VIEW,PLAN_FREE,PLAN_FREE_RULE,PLAN_BASIC,PLAN_PRO,PLAN_CHECKOUT,PLAN_CUSTOM process;
+    class PLAN_VIEW,PLAN_FREE,PLAN_FREE_RULE,PLAN_BASIC,PLAN_PRO,PLAN_NEW,PLAN_CHECKOUT,PLAN_CUSTOM process;
     class PLAN_SELECT decision;
 ```
 
 ## 4. Flow Checkout Paket Reguler
 
-Flow checkout berlaku untuk Basic dan Professional. Enterprise/Custom tidak melakukan checkout otomatis sebelum quotation diterima.
+Flow checkout berlaku untuk Basic, Professional, dan paket reguler baru yang PUBLISHED. Enterprise/Custom tidak melakukan checkout otomatis sebelum quotation diterima.
 
 ```mermaid
 flowchart TD
-    PAY_START([Pesanan Basic atau Professional dibuat]) --> PAY_SUMMARY[Tampilkan paket, harga, masa 12 bulan, kuota, dan total]
+    PAY_START([Pesanan paket reguler terbit dibuat]) --> PAY_SUMMARY[Tampilkan paket, harga dan periode berlaku, kuota, fitur, dan total]
     PAY_SUMMARY --> PAY_CONFIRM[User Induk mengonfirmasi pesanan]
     PAY_CONFIRM --> PAY_CREATE[Sistem membuat transaksi berstatus Pending]
     PAY_CREATE --> PAY_GATEWAY[Arahkan pembayaran melalui payment gateway]
@@ -89,7 +95,7 @@ Aktivasi harus bersifat idempotent: satu transaksi pembayaran hanya boleh mengak
 
 ## 5. Flow Upgrade Paket Reguler
 
-Flow ini digunakan ketika User Induk meningkatkan paket organisasi, termasuk dari Free/Trial ke Basic atau Professional serta dari Basic ke Professional. Upgrade ke Enterprise/Custom mengikuti flow pengajuan dan quotation pada bagian tersendiri.
+Flow ini digunakan ketika User Induk meningkatkan paket organisasi, termasuk dari Free/Trial ke Basic atau Professional, dari Basic ke Professional, atau ke paket reguler baru yang terbit dan memenuhi aturan perubahan paket. Upgrade ke Enterprise/Custom mengikuti flow pengajuan dan quotation pada bagian tersendiri.
 
 ```mermaid
 flowchart TD
@@ -97,7 +103,7 @@ flowchart TD
     UPGRADE_CURRENT --> UPGRADE_SELECT{"Pilih paket tujuan"}
     UPGRADE_SELECT -- "Paket sama atau lebih rendah" --> UPGRADE_INVALID[Upgrade tidak diproses melalui flow ini]
     UPGRADE_SELECT -- "Enterprise/Custom" --> UPGRADE_CUSTOM[Arahkan ke form kebutuhan Enterprise/Custom]
-    UPGRADE_SELECT -- "Basic atau Professional yang lebih tinggi" --> UPGRADE_CALCULATE[Sistem menghitung harga dan ketentuan upgrade]
+    UPGRADE_SELECT -- "Paket reguler terbit yang memenuhi aturan upgrade" --> UPGRADE_CALCULATE[Sistem menghitung harga dan ketentuan upgrade]
     UPGRADE_CALCULATE --> UPGRADE_SUMMARY[Tampilkan biaya, waktu berlaku, perubahan kuota, kursi, dan fitur]
     UPGRADE_SUMMARY --> UPGRADE_CONFIRM{"User Induk mengonfirmasi?"}
     UPGRADE_CONFIRM -- "Tidak" --> UPGRADE_CANCEL([Upgrade dibatalkan])
@@ -396,7 +402,7 @@ Pada MVP, perpanjangan dilakukan melalui checkout baru. Penyimpanan metode pemba
 
 | Kebutuhan TP Docs | Implementasi Xendit |
 | --- | --- |
-| Paket Basic/Professional | Payment Session `PAYMENT_LINK` |
+| Paket reguler terbit, termasuk Basic/Professional | Payment Session `PAYMENT_LINK` |
 | Upgrade paket | Session baru dengan snapshot selisih harga yang telah dihitung backend |
 | Add-on dokumen/kursi | Session baru dengan purpose dan order terpisah |
 | Enterprise/Custom | Session dibuat setelah quotation diterima |

@@ -132,7 +132,7 @@ Error tidak mengungkap secret, stack trace, query, provider response mentah, ata
 | --- | --- | --- | --- |
 | GET | `/api/health/live` | Tidak | Liveness aplikasi |
 | GET | `/api/health/ready` | Internal/monitor | Readiness dependency utama |
-| GET | `/api/public/plans` | Tidak | Daftar paket aktif |
+| GET | `/api/public/plans` | Tidak | Paket PUBLISHED untuk katalog; Free dan Enterprise/Custom tampil dengan tindakan berbeda, DRAFT/INACTIVE tidak tampil |
 | GET | `/api/public/maintenance` | Tidak | Status maintenance publik |
 | GET | `/api/public/config` | Tidak | Konfigurasi publik aman |
 
@@ -230,10 +230,10 @@ Checkout dan quotation memakai endpoint yang ada. Backend mengembalikan original
 
 | Method | Endpoint | Auth | Fungsi |
 | --- | --- | --- | --- |
-| GET | `/api/plans` | Ya | Paket aktif |
-| GET | `/api/plans/{planCode}` | Ya | Detail paket |
+| GET | `/api/plans` | Ya | Paket PUBLISHED; hanya paket reguler berbayar non-custom dapat checkout mandiri |
+| GET | `/api/plans/{planCode}` | Ya | Detail paket berdasarkan kode teks unik dinamis |
 | GET | `/api/organizations/{organizationId}/subscription` | Owner | Paket dan masa aktif |
-| POST | `/api/organizations/{organizationId}/subscription/checkout` | Owner | Checkout paket |
+| POST | `/api/organizations/{organizationId}/subscription/checkout` | Owner | Validasi paket PUBLISHED non-custom, harga berlaku, kuota dan fitur; bekukan harga lalu buat checkout Xendit |
 | POST | `/api/organizations/{organizationId}/subscription/upgrade` | Owner | Upgrade paket |
 | POST | `/api/organizations/{organizationId}/subscription/cancel` | Owner | Batalkan renewal sesuai kebijakan |
 | GET | `/api/organizations/{organizationId}/quotas` | Owner/Member aktif | Kuota dokumen agregat untuk keduanya; rincian kursi dan billing hanya Owner |
@@ -503,11 +503,11 @@ Respons perbandingan memuat `fromVersionId`, `toVersionId`, `changedSections`, s
 | Method | Endpoint | Auth | Fungsi |
 | --- | --- | --- | --- |
 | GET | `/api/admin/plans` | Admin | Daftar paket |
-| POST | `/api/admin/plans` | Admin | Buat paket dan harga awal |
+| POST | `/api/admin/plans` | Admin | Buat paket DRAFT dengan kode dan nama unik, fitur, kuota, serta harga awal |
 | GET | `/api/admin/plans/{planId}` | Admin | Detail paket |
 | PATCH | `/api/admin/plans/{planId}` | Admin | Ubah paket melalui konfigurasi terversi |
-| POST | `/api/admin/plans/{planId}/activate` | Admin + re-auth | Aktifkan version |
-| POST | `/api/admin/plans/{planId}/deactivate` | Admin + re-auth | Nonaktifkan |
+| POST | `/api/admin/plans/{planId}/activate` | Admin + re-auth | Validasi lalu terbitkan versi paket; baru muncul di katalog pengguna |
+| POST | `/api/admin/plans/{planId}/deactivate` | Admin + re-auth | Nonaktifkan checkout baru tanpa menghapus langganan lama |
 | GET | `/api/admin/plans/{planId}/quotas` | Admin | Kuota dokumen/kursi |
 | PATCH | `/api/admin/plans/{planId}/quotas` | Admin | Kuota dokumen/kursi |
 | GET | `/api/admin/payments` | Admin | Payment operasional |

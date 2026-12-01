@@ -34,11 +34,10 @@ Enum invitation_status {
   EXPIRED
 }
 
-Enum plan_code {
-  FREE
-  BASIC
-  PROFESSIONAL
-  ENTERPRISE_CUSTOM
+Enum plan_publication_status {
+  DRAFT
+  PUBLISHED
+  INACTIVE
 }
 
 Enum subscription_status {
@@ -363,19 +362,30 @@ Table invitations {
 
 Table plans {
   id uuid [pk]
-  code plan_code [not null, unique]
-  name varchar(100) [not null]
+  code varchar(80) [not null, unique, note: 'Kode katalog dinamis; FREE, BASIC, PROFESSIONAL, ENTERPRISE_CUSTOM adalah data awal']
+  name varchar(100) [not null, unique]
   description text
+  customer_segment varchar(160)
+  publication_status plan_publication_status [not null, default: 'DRAFT']
+  version int [not null, default: 1]
   duration_months int
   included_documents int
   included_seats int
+  allows_local_file boolean [not null, default: true]
+  allows_comparable_library boolean [not null, default: true]
+  allows_multi_user boolean [not null, default: false]
   allows_document_addon boolean [not null, default: false]
   allows_seat_addon boolean [not null, default: false]
   allows_pdf boolean [not null, default: false]
   is_custom boolean [not null, default: false]
-  is_active boolean [not null, default: true]
+  created_by_admin_id uuid [ref: > users.id]
+  published_at timestamptz
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
+
+  indexes {
+    (publication_status, is_custom, code) [name: 'idx_plans_catalog']
+  }
 }
 
 Table plan_prices {
@@ -447,6 +457,8 @@ Table subscriptions {
   document_quota int [not null, default: 0]
   seat_quota int [not null, default: 1]
   custom_terms jsonb
+  entitlement_snapshot jsonb [not null, note: 'Fitur paket dan versi katalog saat aktivasi; tidak berubah oleh edit paket berikutnya']
+  plan_version int [not null]
   activated_by_payment_id uuid
   created_at timestamptz [not null]
   updated_at timestamptz [not null]

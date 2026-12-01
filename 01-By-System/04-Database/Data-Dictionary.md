@@ -84,14 +84,18 @@ Aturan yang perlu ditegakkan melalui service dan transaction:
 
 | Tabel | Fungsi |
 | --- | --- |
-| `plans` | Katalog Free, Basic, Professional, dan Enterprise/Custom beserta entitlement dasar |
+| `plans` | Katalog paket dinamis; empat paket bawaan adalah data awal, bukan batas kode |
 | `plan_prices` | Riwayat harga per mata uang dan periode berlaku |
-| `subscriptions` | Paket organisasi, status, periode aktif, kuota dokumen, kuota kursi, dan ketentuan custom |
+| `subscriptions` | Paket organisasi, status, periode, kuota, versi dan snapshot entitlement saat aktivasi, serta ketentuan custom |
 | `subscription_document_addons` | Kuota dokumen tambahan dan pemakaiannya sampai akhir periode |
 | `subscription_seat_addons` | Kursi tambahan prorata sampai akhir periode |
 | `quota_ledger` | Ledger immutable untuk grant, consume, release, adjustment, dan expiry kuota |
 
 Saldo kuota tidak ditentukan hanya dari counter yang dapat diubah bebas. `quota_ledger` menjadi rekam jejak, sedangkan nilai pada subscription/add-on dapat digunakan sebagai read model yang diperbarui secara atomik.
+
+`plans.code` adalah teks unik dan tidak dibatasi enum. `FREE`, `BASIC`, `PROFESSIONAL`, dan `ENTERPRISE_CUSTOM` merupakan data awal. `plans.name` juga unik; `customer_segment`, fitur Local File, Pustaka Pembanding, multi-pengguna, periode, kuota dasar, serta izin add-on membentuk konfigurasi katalog. `publication_status` bernilai `DRAFT`, `PUBLISHED`, atau `INACTIVE`. Paket baru dimulai sebagai DRAFT. Paket PUBLISHED tampil di katalog; hanya paket reguler berbayar non-custom dengan harga berlaku yang memakai checkout mandiri. FREE memakai aktivasi gratis dan ENTERPRISE_CUSTOM tetap melalui quotation.
+
+Admin hanya dapat menerbitkan paket berbayar bila kode dan nama unik, harga IDR positif, kuota dokumen valid, dan kuota kursi minimal satu termasuk User Induk. Aturan `allows_multi_user` harus sesuai kuota kursi; Free bawaan tetap Rp0 dan satu kursi. `plan_prices` menyimpan riwayat harga efektif; harga lama tidak ditimpa. `subscriptions.plan_version`, `entitlement_snapshot`, `document_quota`, dan `seat_quota` membekukan hak saat aktivasi. Perubahan katalog berikutnya tidak mengubah langganan aktif maupun snapshot harga pada payment lama. Paket INACTIVE tidak menerima checkout baru, tetapi relasi langganan lama tetap ada.
 
 ### 5.2 Pembayaran dan refund
 
