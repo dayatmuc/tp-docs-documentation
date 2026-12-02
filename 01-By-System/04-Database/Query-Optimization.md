@@ -423,3 +423,5 @@ it('does not grow query count with the number of local files', async () => {
 ## Retrieval RAG workspace AI
 
 Ambil field sesuai bagian dan tipe permintaan dari draft tersimpan. Untuk lampiran, batasi query berdasarkan tenant, Local File, pemilik thread, dan izin file. Join hanya sumber READY dan potongan dari ekstraksi aktif. Urutkan potongan relevan menurut pencarian teks PostgreSQL, beri batas hasil, lalu dekripsi isi potongan terpilih. Indeks GIN search_vector mendukung pencarian. Worker NestJS mengirim kandidat yang lolos akses ke FastAPI untuk penyusunan konteks RAG. Kontrol akses tetap berlaku saat mengambil isi, mengirim konteks, dan menyajikan hasil.
+
+Untuk autofill, ambil semua potongan pada source_id dan extraction_id aktif dalam urutan chunk_index. Gunakan pagination atau jendela berurutan sesuai anggaran model. Jangan memakai peringkat pencarian teks atau batas top-k dari chat. Sertakan kandidat chat terverifikasi yang masih berizin dan berasal dari versi aktif.

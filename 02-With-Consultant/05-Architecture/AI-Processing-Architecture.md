@@ -264,7 +264,7 @@ Generate ulang menggunakan endpoint pembuatan generation yang sama. Sistem membu
 
 ## 5. Provider API eksternal dan kuota pilot
 
-FastAPI memakai satu adapter AiProvider yang dipilih lewat konfigurasi server. Pilot menggunakan Groq dengan model qwen/qwen3.8-27b. API key berada di secret manager. Verifikasi akses model dan kuota akun sebelum pilot. Batas di bawah merupakan catatan evaluasi 2 Desember 2026.
+FastAPI memilih adapter provider dari daftar rute per tugas. Groq qwen/qwen3.8-27b menjadi kandidat pilot untuk teks. API key berada di secret manager. Verifikasi akses model dan kuota akun sebelum pilot. Batas di bawah merupakan catatan evaluasi 2 Desember 2026.
 
 | Provider | Posisi | Model dan batas yang perlu diperiksa |
 | --- | --- | --- |
@@ -275,26 +275,57 @@ FastAPI memakai satu adapter AiProvider yang dipilih lewat konfigurasi server. P
 
 Opsi percobaan: [Alibaba Model Studio](https://www.alibabacloud.com/help/en/model-studio/new-free-quota) menyediakan kuota awal untuk model dan region yang memenuhi syarat. Aktifkan Free Quota Only bila dievaluasi. [SiliconFlow](https://www.siliconflow.com/pricing) memerlukan verifikasi kredit awal di akun. [Cerebras](https://inference-docs.cerebras.ai/support/rate-limits) mencantumkan US$5 selama 30 hari setelah verifikasi metode pembayaran. Opsi percobaan dipisahkan dari kuota berulang.
 
-## 6. Retrieval untuk percakapan dan autofill
+### 5.1 Rute per tugas
+
+FastAPI menggunakan port `run(task, input, schema?) → { output, model, provider, usage }`. Business logic menentukan tugas. Konfigurasi menentukan rute provider dan model.
+
+| Tugas | Input dan hasil | Kandidat pilot |
+| --- | --- | --- |
+| `ocr_vision` | Gambar halaman tanpa teks → teks, tabel dan locator halaman | Z.ai `glm-4.6v-flash` setelah verifikasi akun. [Model Z.ai](https://docs.z.ai/guides/vlm/glm-4.6v) |
+| `classify` | Kepala dokumen atau 1–2 halaman awal → jenis dan confidence | Groq `qwen/qwen3.8-27b` |
+| `extract_section` | Potongan berurutan dan skema bagian → kandidat dengan bukti | Groq `qwen/qwen3.8-27b` |
+| `chat` | Potongan terpilih, fakta dan thread → jawaban atau pertanyaan lanjutan | Groq `qwen/qwen3.8-27b` |
+| `narrative` | Fakta berizin untuk satu bagian → draf narasi | Groq `qwen/qwen3.8-27b` |
+| `business_process_phases` | Uraian proses → fase diagram berversi | Groq `qwen/qwen3.8-27b` |
+
+Qwen di Groq juga menerima gambar. Rute OCR pilot dipilih melalui konfigurasi tugas OCR. Verifikasi ketersediaan model, kuota akun dan batas per permintaan sebelum pilot. [Kapabilitas Groq](https://console.groq.com/docs/model/qwen/qwen3.8-27b)
+
+Setiap tugas memiliki daftar rute berurutan. Worker memegang batas waktu, idempotensi dan anggaran per organisasi. Terapkan backoff terbatas saat `429` atau timeout, mengikuti `Retry-After` jika tersedia. Setelah retry habis, FastAPI dapat memakai rute berikutnya untuk tugas yang sama jika tier gratis terverifikasi dan provider diizinkan menerima kelas data yang dikirim. Periksa anggaran dan kebijakan sebelum setiap upaya, tanpa upgrade otomatis ke rute berbayar. Saat rute habis, laporkan status aman per sumber dan bagian, tampilkan hasil parsial yang sudah valid, dan biarkan pengisian manual tersedia. Retry memakai identitas pekerjaan yang sama dan tidak mengulang jendela yang sudah berhasil.
+
+## 6. Ekstraksi autofill dan RAG chat
 
 ```mermaid
-flowchart LR
-    WEB["Next.js"] --> API["NestJS: akses dan validasi"]
-    API --> Q["BullMQ"]
-    Q --> W["NestJS Worker: otorisasi dan orkestrasi"]
-    W --> DB["PostgreSQL: field tersimpan, potongan sumber, chat pribadi"]
-    DB --> W
-    W --> PY["FastAPI privat: parsing, konteks RAG dan field mapping"]
-    PY --> AI["API AI eksternal"]
-    AI --> PY
-    PY -->|"Hasil terstruktur"| V["NestJS Worker: validasi hasil"]
-    V --> DB
-    API -->|"Status dan hasil"| WEB
+flowchart TD
+    A["Next.js: unggah atau chat"] --> B["NestJS: akses, batas file dan malware scan"]
+    B --> Q["BullMQ Worker: cek izin dan orkestrasi"]
+    Q --> P["FastAPI: parser dan OCR per halaman bila perlu"]
+    P --> S["NestJS: simpan potongan berurutan di PostgreSQL"]
+    S --> T["FastAPI: klasifikasi jenis dokumen"]
+    T --> E["Ekstraksi: seluruh potongan sesuai skema bagian"]
+    S --> R["Chat: pencarian teks, field resmi dan kandidat berizin"]
+    Q --> R
+    R -->|"Intent isi bagian"| E
+    E --> M["FastAPI: pilih model sesuai tugas"]
+    R --> M
+    M --> V["NestJS: verifikasi bukti, izin, validasi dan status"]
+    V --> A
 ```
 
-NestJS membaca field relevan dari draft tersimpan dan mengambil kandidat potongan berizin menggunakan PostgreSQL. FastAPI memilih serta menyusun konteks akhir dari input itu, mengelola prompt dan menjalankan pemetaan field. Keberhasilan simpan membuat versi terbaru tersedia pada permintaan berikutnya tanpa menyalin field ke indeks. FastAPI mem-parsing lampiran tervalidasi dan mengembalikan potongan dengan locator halaman, sheet, atau baris bila tersedia. NestJS memvalidasi lalu menyimpan potongan, nomor urut, status indeks, dan versi ekstraksi. Gunakan pencarian teks PostgreSQL untuk memilih potongan yang relevan. Percakapan hanya berasal dari thread pribadi yang diminta. Setiap potongan diberi ID referensi yang dipetakan dan diperiksa backend. Model menggunakan konteks pada waktu permintaan tanpa pelatihan ulang. Embedding dan pencarian vektor dicatat sebagai opsi evaluasi.
+### 6.1 Sumber bersama
 
-Filter berdasarkan organisasi, Local File, pemilik thread, dan izin sumber sebelum mengambil potongan. Ambil hanya hasil indeks berstatus READY dengan ekstraksi terbaru. Saat sumber berubah, tandai indeks kadaluarsa sebelum membangun ulang. Sumber yang dicabut, terhapus, atau kedaluwarsa langsung dikeluarkan dari retrieval. Periksa akses lagi sebelum egress, saat menyimpan atau membaca hasil, dan saat apply. Worker hanya mengirim konteks minimum yang diizinkan. Pencarian dan ekstraksi terjadi dalam TP Docs. Potongan teks dan indeks turunan mengikuti perlindungan data dan retensi sumber, termasuk akses terbatas, enkripsi penyimpanan, larangan isi mentah pada log, serta penghapusan indeks dan potongan ketika sumber dihapus.
+NestJS memverifikasi akses, tipe, ukuran dan hasil scan malware. File tersimpan di PostgreSQL pada `files` dan `file_blob_chunks`. FastAPI membaca native PDF, DOCX, XLSX dan CSV melalui parser. Untuk PDF campuran, jalankan OCR hanya pada halaman tanpa lapisan teks. Pertahankan penanda halaman, sheet atau baris bila tersedia. Worker memvalidasi dan menyimpan potongan dalam urutan sumber. Kunci konteks berdasarkan tenant, Local File, thread pribadi dan hak sumber. Periksa izin kembali sebelum mengirim ke FastAPI, sebelum hasil disajikan serta ketika hasil diterapkan. Perubahan atau penghapusan sumber membuat kandidat lama tidak dapat dipakai ulang.
+
+### 6.2 Ekstraksi untuk autofill
+
+Setelah sumber READY, klasifikasikan jenis dokumen dan petakan ke bagian yang relevan, misalnya akta pendirian untuk Profil dan Kepemilikan, serta laporan keuangan untuk Ringkasan Keuangan. Jenis yang tidak jelas ditandai untuk ditinjau tanpa mengarang klasifikasi. Baca semua potongan yang diizinkan dari versi ekstraksi aktif secara berurutan untuk setiap bagian yang dipetakan atau diminta. Gunakan jendela halaman terukur bila melampaui anggaran token. Pertahankan header tabel, baris dan identitas entitas ketika menyusun jendela, serta gabungkan hasil dengan deduplikasi menurut identitas dan bukti baris. Publikasikan PARTIAL bila ada jendela yang belum selesai. Pemilihan top-k pencarian teks hanya berlaku pada chat.
+
+FastAPI menjalankan JSON Schema berversi per bagian. Setiap nilai hasil ekstraksi memiliki `chunk_id` dan kutipan pendek. NestJS memverifikasi kepemilikan chunk dan potongan kutipan, mencocokkan nilai angka setelah normalisasi, menjalankan validator field (NPWP, tanggal, mata uang dan isian wajib), serta melaporkan selisih yang bisa dihitung. Pemeriksaan silang hanya dijalankan untuk data yang bisa dibandingkan, misalnya identitas perusahaan, total laporan sejenis, dan rekonsiliasi transaksi untuk periode, kategori serta mata uang yang sama. Bila sumber berbeda, tampilkan kandidat sebagai pilihan pengguna. Bukti yang gagal verifikasi memberi status belum terverifikasi tanpa rujukan valid dan tanpa autofill otomatis. FAR, metode TP, pembanding dan kesimpulan kewajaran hanya berupa saran.
+
+Kandidat terverifikasi yang tidak konflik dapat langsung mengisi field kosong atau baris baru sebagai perubahan belum tersimpan. Konfirmasi diperlukan untuk mengganti nilai terisi, termasuk edit manual yang belum disimpan. Kecualikan hasil AI yang belum ditinjau dari autosave. Simpan hanya hasil yang telah diperiksa pengguna dan lolos validator serta pengecekan versi NestJS. Bagian yang stale menghasilkan `409` tanpa menyimpan batch. Isian yang belum disimpan tidak memengaruhi kelengkapan resmi.
+
+### 6.3 RAG untuk chat dan kelengkapan
+
+Gunakan pencarian teks PostgreSQL atas potongan hanya dari sumber READY, field resmi terbaru, kandidat terverifikasi yang masih diizinkan, dan riwayat thread pribadi. Chat membedakan kandidat dari nilai tersimpan, menyertakan rujukan yang dapat diakses, dan menjelaskan isian kurang dari hasil validasi resmi. Permintaan seperti “isi bagian Keuangan dari laporan ini” membuat job ekstraksi untuk bagian dan sumber yang dipilih. Intent chat tidak memberi model akses tulis atau kewenangan memilih sumber yang tak diizinkan.
 
 ## 7. Phase Diagram Renderer
 
@@ -449,7 +480,7 @@ Label metrics tidak boleh memuat uraian, nama perusahaan, NPWP, prompt, response
 
 ## 12. Deployment dan operasi API eksternal
 
-Worker memakai BullMQ dan client FastAPI privat. Adapter provider serta API key tersedia melalui konfigurasi FastAPI dan secret manager. Terapkan batas request dan token per akun dengan anggaran per organisasi, pekerjaan idempoten, timeout, serta retry terbatas untuk gangguan sementara. Pada 429 gunakan waktu tunggu provider bila tersedia. Saat kuota habis atau provider gagal, tampilkan status yang dapat ditindaklanjuti dan lanjutkan edit manual. Konfigurasi pilot menggunakan tier gratis dengan batas aplikasi. Perpindahan provider memerlukan perubahan konfigurasi dan evaluasi. Pembelian kredit maupun rute berbayar otomatis dinonaktifkan.
+Worker memakai BullMQ dan client FastAPI privat. Adapter provider serta API key tersedia melalui konfigurasi FastAPI dan secret manager. Terapkan batas request dan token per akun dengan anggaran per organisasi, pekerjaan idempoten, timeout, serta retry terbatas untuk gangguan sementara. Pada 429 gunakan waktu tunggu provider bila tersedia. Saat kuota habis atau provider gagal, tampilkan status yang dapat ditindaklanjuti dan lanjutkan edit manual. Konfigurasi pilot menggunakan tier gratis dengan batas aplikasi. Fallback otomatis mengikuti urutan konfigurasi serta persetujuan tier gratis dan kelas data pada bagian 5.1.
 
 FastAPI berjalan di jaringan privat dan menerima input hanya dari worker terautentikasi. NestJS memiliki koneksi database dan persistence. Kontrak layanan berada di [API Contract](./API-Contract.md#kontrak-privat-workerfastapi).
 
@@ -493,7 +524,7 @@ FastAPI berjalan di jaringan privat dan menerima input hanya dari worker teraute
 
 ## 14. Keputusan sebelum produksi
 
-Pilot memakai data sintetis atau data yang telah disetujui. Sebelum mengirim data pelanggan, setujui kebijakan privasi, lokasi pemrosesan, retensi dan rute upstream provider. Tetapkan parsing/OCR, retensi chat dan sumber, batas upload, kuota, concurrency dan jendela retry. Ukur akurasi jawaban, autofill, rujukan, serta penggunaan kuota pada dataset yang sama.
+Pilot memakai data sintetis atau data yang telah disetujui. Sebelum mengirim data pelanggan, setujui kebijakan privasi, lokasi pemrosesan, retensi dan rute upstream provider. Tetapkan batas parsing/OCR, retensi chat dan sumber, batas upload, kuota, concurrency dan jendela retry. Siapkan 20–30 dokumen anonim per jenis dengan nilai acuan dari tim TP. Ukur akurasi jawaban dan tiap field, field terlewat, kesalahan rujukan dan token per Local File saat membandingkan rute.
 
 ## 15. Referensi
 
@@ -523,11 +554,11 @@ Dengan batas ini, komentar Konsultan tetap merupakan hasil review manusia dan da
 
 ## Arsitektur workspace AI Version B
 
-Next.js mengakses NestJS untuk setiap operasi. NestJS memvalidasi tenant, hak ubah draft, kepemilikan percakapan dan akses sumber sebelum menjadwalkan pemrosesan. Browser menampilkan autofill pada field sebagai perubahan belum tersimpan. Nilai yang sudah terisi baru diganti pada form setelah konfirmasi. Pengguna meninjau dan menyimpan setelah koreksi. Worker mengirim file berizin ke FastAPI untuk parsing. NestJS memvalidasi respons serta menyimpan status dan hasil melalui file_extractions di PostgreSQL. Lampiran memakai `files` dan `file_blob_chunks`. Gunakan validasi file yang berlaku, termasuk ukuran, MIME, dan pemindaian. Sumber unggahan chat privat bagi pemiliknya dan tidak masuk daftar lampiran bersama. File yang sudah tersedia pada Local File dapat dirujuk hanya jika pengguna berhak membacanya.
+Next.js mengakses NestJS untuk setiap operasi. NestJS memvalidasi tenant, hak ubah draft, kepemilikan percakapan dan akses sumber sebelum menjadwalkan pemrosesan. Browser menampilkan kandidat terverifikasi dan bebas konflik pada field kosong atau baris baru sebagai perubahan belum tersimpan. Nilai yang sudah terisi baru diganti pada form setelah konfirmasi. Pengguna meninjau dan menyimpan setelah koreksi. Worker mengirim file berizin ke FastAPI untuk parsing. NestJS memvalidasi respons serta menyimpan status dan hasil melalui file_extractions di PostgreSQL. Lampiran memakai `files` dan `file_blob_chunks`. Gunakan validasi file yang berlaku, termasuk ukuran, MIME, dan pemindaian. Sumber unggahan chat privat bagi pemiliknya dan tidak masuk daftar lampiran bersama. File yang sudah tersedia pada Local File dapat dirujuk hanya jika pengguna berhak membacanya.
 
 Worker memeriksa ulang akses sebelum membaca data, sebelum mengirim konteks yang diizinkan ke FastAPI, dan sebelum menyimpan hasil. API memeriksa ulang akses ketika data atau hasil dibaca. Jika akses dicabut selama job berjalan, hentikan pemrosesan yang masih dapat dibatalkan dan jangan sajikan hasil job kepada pengguna yang kehilangan akses. Isi dokumen dan ekstraksi diperlakukan sebagai data, tanpa kuasa memberi instruksi atau memicu aksi. Model tidak menerima kredensial, akses database, atau kemampuan menulis ke form. Jawaban menangani informasi yang tidak tersedia dengan bertanya atau menyatakan keterbatasan. Backend memvalidasi struktur output, target editable, tipe nilai, dan referensi sumber. Metode TP, kelayakan pembanding, kesimpulan kewajaran, perhitungan, dan generate mengikuti aturan sistem.
 
-Setiap batch apply memeriksa pemilik thread, hak ubah dan hak sumber. Di transaksi yang sama, kunci versi bagian terkait secara konsisten, periksa versi seluruh bagian pilihan, jalankan validator editor, simpan nilai, naikkan versi, catat provenance, lalu perbarui progres. Perubahan manual dan AI memakai mekanisme versi yang sama. Bila satu versi stale, hasilnya `409` dan seluruh batch tetap belum diterapkan. Terapkan idempotensi pada pengiriman pesan serta apply dan deduplikasi kerja saat retry. Rekan satu draft melihat nilai yang sudah tersimpan. Untuk pengguna yang tidak memiliki akses sumber, tampilkan penanda umum tanpa nama file, lokasi sumber, cuplikan, ID, atau URL. Chat dan lampiran privat tetap privat setelah apply. Ketika nilai diubah manual, penanda dibatasi pada riwayat perubahannya.
+Setiap batch apply memeriksa pemilik thread, hak ubah, hak sumber dan status VERIFIED. Kandidat yang konflik memerlukan pilihan eksplisit. Saran atau hasil tanpa bukti valid hanya dapat ditindaklanjuti melalui pengisian manual. Di transaksi yang sama, kunci versi bagian terkait secara konsisten, periksa versi seluruh bagian pilihan, jalankan validator editor, simpan nilai, naikkan versi, catat provenance, lalu perbarui progres. Perubahan manual dan AI memakai mekanisme versi yang sama. Bila satu versi stale, hasilnya `409` dan seluruh batch tetap belum diterapkan. Terapkan idempotensi pada pengiriman pesan serta apply dan deduplikasi kerja saat retry. Rekan satu draft melihat nilai yang sudah tersimpan. Untuk pengguna yang tidak memiliki akses sumber, tampilkan penanda umum tanpa nama file, lokasi sumber, cuplikan, ID, atau URL. Chat dan lampiran privat tetap privat setelah apply. Ketika nilai diubah manual, penanda dibatasi pada riwayat perubahannya.
 
 **Keputusan sebelum rilis:** konfirmasi provider/model produksi setelah pilot, mesin parsing dan OCR, batas ukuran/jumlah unggahan AI dalam kebijakan file yang berlaku, retensi chat/sumber/ekstraksi, kuota dan biaya AI, serta kebijakan polling atau penyampaian status, concurrency, timeout dan retry. PDF, DOCX, XLSX, CSV, dan gambar yang didukung adalah cakupan rancangan yang harus diuji. Pengiriman data ke provider eksternal menunggu persetujuan kebijakan. Evaluasi cakupan parsing, akurasi ekstraksi, pemetaan field, kualitas rujukan, dan isolasi sumber sebelum mengaktifkan produksi.
 

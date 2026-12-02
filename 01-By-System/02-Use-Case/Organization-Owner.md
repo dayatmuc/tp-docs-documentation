@@ -568,8 +568,8 @@ Hubungan pada matriks merupakan referensi proses lintas aktor, bukan relasi UML 
 ## UI-AI-01 Menggunakan TP Docs AI
 
 1. User Induk dengan hak ubah membuka panel pada draft yang berhak diubah.
-2. Pengguna memilih konteks, bertanya, merespons pertanyaan AI, atau melampirkan sumber. Percakapan pribadi dapat dilanjutkan saat pindah bagian.
-3. Sistem menampilkan autofill langsung pada field kosong atau baris baru dengan status belum tersimpan. Pengguna meninjau sumber, menyesuaikan atau menolak hasil, dan mengonfirmasi penggantian data yang sudah terisi.
+2. Pengguna memilih konteks, bertanya, merespons pertanyaan AI, atau melampirkan sumber. Chat memakai pencarian sumber terverifikasi dan data sesuai izin. Percakapan pribadi dapat dilanjutkan saat pindah bagian.
+3. Saat diminta mengisi bagian, sistem mengekstrak kandidat dari sumber yang dipilih berdasarkan skema bagian. Kandidat terverifikasi dan bebas konflik langsung tampil pada field kosong atau baris baru dengan status belum tersimpan. Kandidat tanpa bukti valid dan saran yang memerlukan keputusan pengguna tetap tampil di panel. Pengguna meninjau sumber, menyesuaikan atau menolak hasil, dan mengonfirmasi penggantian data yang sudah terisi.
 4. Pengguna menyimpan pilihan yang ditinjau. Jika versi berubah, tinjau ulang berdasarkan data terbaru. Jika AI gagal, lanjutkan pengisian manual. Bagian 11 menggunakan hasil validasi resmi sebelum pengguna memulai generate.
 
 Acuan: [FR-AI-01 sampai FR-AI-16](../01-Requirements/Functional-Requirements.md#kebutuhan-workspace-ai-version-b).

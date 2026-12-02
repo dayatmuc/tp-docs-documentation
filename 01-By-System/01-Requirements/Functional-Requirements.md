@@ -25,21 +25,21 @@ Dokumen ini memuat kebutuhan fungsional terperinci untuk TP Docs versi **By Syst
 
 | ID | Kebutuhan | Use case |
 | --- | --- | --- |
-| FR-AI-01 | Panel mengambil field tersimpan terbaru dan sumber terindeks sesuai izin, untuk bagian aktif atau seluruh draft. | UI-AI-01, UK-AI-01 |
+| FR-AI-01 | Panel memahami konteks bagian aktif atau seluruh Local File sesuai izin dan meneruskan permintaan ke chat atau ekstraksi. | UI-AI-01, UK-AI-01 |
 | FR-AI-02 | Composer mendukung satu atau beberapa PDF, DOCX, XLSX, CSV, dan gambar yang didukung sebagai cakupan usulan. | UI-AI-01, UK-AI-01 |
-| FR-AI-03 | Ekstraksi menjaga referensi ke dokumen asal. | UI-AI-01, UK-AI-01 |
-| FR-AI-04 | Pemetaan memakai field yang dapat diedit dalam skema Local File. | UI-AI-01, UK-AI-01 |
-| FR-AI-05 | Satu permintaan dapat mengusulkan autofill untuk beberapa bagian. | UI-AI-01, UK-AI-01 |
-| FR-AI-06 | Usulan mencakup nilai tunggal, narasi, data keuangan, baris tabel, dan entitas berulang. | UI-AI-01, UK-AI-01 |
-| FR-AI-07 | Autofill mengisi field kosong atau baris baru di form sebagai perubahan belum tersimpan. Pengguna dapat menyesuaikan atau menolak isian, lalu menyimpan perubahan yang dipilih. | UI-AI-01, UK-AI-01 |
-| FR-AI-08 | Pengguna dapat bertanya, memberi instruksi atau menambah informasi. AI dapat menjawab atau bertanya balik. | UI-AI-01, UK-AI-01 |
-| FR-AI-09 | AI menunjukkan data yang kosong atau butuh konfirmasi berdasarkan kondisi draft. | UI-AI-01, UK-AI-01 |
-| FR-AI-10 | Tampilkan konflik antarsumber, perbedaan dengan form, dan perubahan terbaru. Penggantian nilai terisi memerlukan konfirmasi. | UI-AI-01, UK-AI-01 |
-| FR-AI-11 | Tab Sumber menampilkan dokumen, status pemrosesan, dan usulan terkait. | UI-AI-01, UK-AI-01 |
-| FR-AI-12 | Tampilkan nama sumber serta halaman, sheet, atau baris bila tersedia dan diizinkan. | UI-AI-01, UK-AI-01 |
+| FR-AI-03 | FastAPI membaca PDF dengan teks, DOCX, XLSX dan CSV dengan parser. OCR hanya menangani halaman tanpa lapisan teks. Sistem menyimpan klasifikasi dan locator sumber. | UI-AI-01, UK-AI-01 |
+| FR-AI-04 | Klasifikasi dokumen menentukan skema bagian yang relevan. Ekstraksi membaca potongan sumber secara berurutan, dengan jendela sesuai batas token. | UI-AI-01, UK-AI-01 |
+| FR-AI-05 | Satu sumber dapat menghasilkan kandidat lintas bagian. Pengguna dapat meminta isi bagian tertentu dari chat. | UI-AI-01, UK-AI-01 |
+| FR-AI-06 | Skema berversi menjaga nilai tunggal, narasi, data keuangan, baris tabel dan entitas berulang. Setiap kandidat ekstraksi membawa ID chunk dan kutipan. | UI-AI-01, UK-AI-01 |
+| FR-AI-07 | Kandidat yang terverifikasi dan bebas konflik mengisi field kosong atau baris baru sebagai perubahan belum tersimpan. Pengguna dapat meninjau, mengoreksi, menolak dan menyimpan hasil. | UI-AI-01, UK-AI-01 |
+| FR-AI-08 | Chat memakai RAG atas potongan sumber, field resmi, kandidat berizin dan thread pribadi. AI menjawab atau bertanya balik sesuai konteks dan membedakan nilai resmi dari kandidat. | UI-AI-01, UK-AI-01 |
+| FR-AI-09 | AI menjelaskan data kosong dan kesalahan berdasarkan validasi resmi atas draft tersimpan. | UI-AI-01, UK-AI-01 |
+| FR-AI-10 | NestJS memverifikasi kutipan, angka dan aturan field. Perbedaan antarsumber tampil sebagai pilihan dan penggantian nilai terisi memerlukan konfirmasi. | UI-AI-01, UK-AI-01 |
+| FR-AI-11 | Tab Sumber menampilkan klasifikasi, status pemrosesan per sumber dan bagian, dan hasil parsial yang sudah valid. | UI-AI-01, UK-AI-01 |
+| FR-AI-12 | Tampilkan sumber dan locator yang terverifikasi dan diizinkan. Kandidat yang gagal verifikasi tetap di panel dan tidak mengisi form otomatis. | UI-AI-01, UK-AI-01 |
 | FR-AI-13 | Seluruh field yang dapat diedit tetap mendukung pengisian manual, termasuk setelah autofill. | UI-AI-01, UK-AI-01 |
 | FR-AI-14 | Riwayat pribadi tetap tersedia saat pindah bagian atau membuka kembali panel. | UI-AI-01, UK-AI-01 |
-| FR-AI-15 | Kegagalan upload, parsing, ekstraksi, pemetaan atau AI tidak menghambat edit manual. | UI-AI-01, UK-AI-01 |
+| FR-AI-15 | Saat sumber gagal atau kuota habis, tampilkan hasil parsial dan pertahankan edit manual. Fallback otomatis hanya memakai rute gratis terverifikasi dan berizin untuk kelas data tersebut. | UI-AI-01, UK-AI-01 |
 | FR-AI-16 | Bagian 11 menjelaskan kekurangan dari validasi resmi. Pengguna memulai generate sendiri melalui alur yang berlaku. | UI-AI-01, UK-AI-01 |
 
 Aktor: [UI-AI-01](../02-Use-Case/Organization-Owner.md#ui-ai-01-menggunakan-tp-docs-ai) dan [UK-AI-01](../02-Use-Case/Employee.md#uk-ai-01-menggunakan-tp-docs-ai).

@@ -374,4 +374,4 @@ Validasi kelengkapan untuk generate tidak membatasi urutan pengisian. Bagian yan
 
 ## Editor dengan panel TP Docs AI
 
-Version B membuka form langsung. Bagian 01–10 tetap dapat dibuka bebas. AI memakai field tersimpan terbaru dan lampiran terindeks yang diizinkan. Autofill langsung terlihat pada form sebagai perubahan belum tersimpan. Kelengkapan dihitung setelah penyimpanan tervalidasi. Pada bagian 11, AI dapat menjelaskan hasil validasi resmi dan pengguna memulai generate sesuai aturan yang berlaku. Lihat [alur Version B](./04-AI-Content-Generation.md#alur-workspace-ai-version-b).
+Version B membuka form langsung. Bagian 01–10 tetap dapat dibuka bebas. Chat memakai field tersimpan, kandidat terverifikasi dan lampiran terindeks yang diizinkan. Autofill memakai ekstraksi skema per bagian dan hanya kandidat terverifikasi serta bebas konflik yang langsung terlihat sebagai perubahan belum tersimpan. Kelengkapan dihitung setelah penyimpanan tervalidasi. Pada bagian 11, AI dapat menjelaskan hasil validasi resmi dan pengguna memulai generate sesuai aturan yang berlaku. Lihat [alur Version B](./04-AI-Content-Generation.md#alur-workspace-ai-version-b).

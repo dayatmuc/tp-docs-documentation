@@ -86,3 +86,5 @@ Akses memakai tenant, hak ubah Local File, pemilik thread, dan hak akses tiap su
 ---
 
 Untuk RAG, worker mengambil field tersimpan terbaru dan potongan terindeks yang diizinkan. Terapkan batas konteks dan kuota API per akun serta anggaran per organisasi. Saat kuota habis atau provider gagal, tampilkan status dan pertahankan edit manual. Pengiriman data pelanggan menunggu persetujuan kebijakan privasi, lokasi pemrosesan dan retensi provider.
+
+Routing model per tugas memeriksa anggaran, tier gratis dan daftar kelas data yang disetujui sebelum setiap permintaan atau fallback. Sumber OCR, kutipan, prompt dan keluaran mentah tidak ditulis ke log. Jika rute habis, status parsial serta edit manual tetap tersedia.

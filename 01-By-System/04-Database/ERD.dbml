@@ -1170,6 +1170,10 @@ Table ai_workspace_sources {
   indexing_status varchar(16) [not null, default: 'PENDING', note: 'PENDING, INDEXING, READY, FAILED or STALE']
   indexed_at timestamptz
   indexing_error_code varchar(80)
+  parsing_coverage jsonb [note: 'Page or sheet identifiers and processing status without raw content']
+  classified_extraction_id uuid [ref: > file_extractions.id]
+  document_type varchar(80)
+  classification_confidence decimal(5,4)
   created_at timestamptz [not null]
 
   indexes {
@@ -1192,12 +1196,31 @@ Table ai_workspace_source_chunks {
   }
 }
 
+Table ai_workspace_section_extractions {
+  id uuid [pk]
+  source_id uuid [not null, ref: > ai_workspace_sources.id]
+  extraction_id uuid [not null, ref: > file_extractions.id]
+  section_progress_id uuid [not null, ref: > local_file_section_progress.id]
+  schema_version varchar(80) [not null]
+  status varchar(16) [not null, default: 'QUEUED', note: 'QUEUED, PROCESSING, READY, PARTIAL, FAILED or STALE']
+  window_statuses jsonb [note: 'Window identifiers and completion statuses without raw content']
+  safe_error_code varchar(80)
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (source_id, extraction_id, section_progress_id, schema_version) [unique, name: 'uq_ai_workspace_extraction_section']
+  }
+}
+
 Table ai_workspace_proposal_items {
   id uuid [pk]
   message_id uuid [not null, ref: > ai_workspace_messages.id]
   section_progress_id uuid [not null, ref: > local_file_section_progress.id]
   base_section_version int [not null]
   target_path varchar(255) [not null]
+  section_extraction_id uuid [ref: > ai_workspace_section_extractions.id]
+  verification_status varchar(16) [not null, default: 'UNVERIFIED', note: 'VERIFIED, UNVERIFIED or SUGGESTION_ONLY']
   schema_version varchar(80) [not null]
   payload_ciphertext text [not null, note: 'Current and proposed values with eligible alternatives and conflicts']
   status varchar(16) [not null, default: 'PENDING', note: 'PENDING, APPLIED or REJECTED']
@@ -1212,10 +1235,12 @@ Table ai_workspace_proposal_sources {
   id uuid [pk]
   proposal_item_id uuid [not null, ref: > ai_workspace_proposal_items.id]
   source_id uuid [not null, ref: > ai_workspace_sources.id]
-  locator_ciphertext text [note: 'Page, sheet, row or other reference when available']
+  chunk_id uuid [not null, ref: > ai_workspace_source_chunks.id]
+  quote_ciphertext text [not null]
+  locator_ciphertext text [note: 'Verified page, sheet, row or other reference when available']
 
   indexes {
-    (proposal_item_id, source_id) [unique, name: 'uq_ai_workspace_proposal_source']
+    (proposal_item_id, chunk_id) [unique, name: 'uq_ai_workspace_proposal_source']
   }
 }
 

@@ -70,7 +70,7 @@ Pengguna yang berhak mengubah Local File tidak mengedit kartu fase secara langsu
 
 ## 4. Pemrosesan API eksternal
 
-NestJS memvalidasi akses dan memasukkan pekerjaan ke BullMQ. Worker mengambil data yang diizinkan dan memanggil FastAPI privat. FastAPI menjalankan parsing, menyusun konteks RAG dan memanggil provider melalui adapter Python. NestJS memvalidasi respons dan menyimpan hasil. Groq menjadi kandidat utama pilot kuota gratis. Saat kuota habis atau layanan FastAPI maupun provider gagal, beri status pada panel dan pertahankan pengisian manual.
+NestJS memvalidasi akses dan memasukkan pekerjaan ke BullMQ. Worker mengambil data yang diizinkan dan memanggil FastAPI privat. FastAPI memisahkan ekstraksi skema bagian untuk autofill dari RAG untuk chat. Pemrosesan diagram tetap memakai tugas tersendiri. NestJS memvalidasi respons dan menyimpan hasil. Groq menjadi kandidat utama pilot kuota gratis. Saat kuota habis atau layanan FastAPI maupun provider gagal, beri status pada panel dan pertahankan pengisian manual.
 
 ## 5. Referensi
 
@@ -90,20 +90,25 @@ Cakupan desain meliputi 11 bagian dan 12 tampilan: 01 Profil, 02 Kepemilikan, 03
 
 ```mermaid
 flowchart TD
-    A["Buka form dan panel TP Docs AI"] --> B["Kirim pesan atau lampirkan sumber"]
-    B --> C["NestJS memeriksa akses dan validasi file. FastAPI mengekstrak sumber"]
-    C --> D{"Informasi cukup?"}
-    D -- "Belum" --> E["AI bertanya dan pengguna memberi data tambahan"]
-    E --> B
-    D -- "Ya" --> F["Jawaban atau usulan terstruktur lintas bagian"]
-    F --> G["Isi form tanpa menyimpan. Tinjau, koreksi dan simpan"]
-    G --> H["Periksa ulang akses, versi bagian dan validasi form"]
-    H -- "Konflik versi" --> G
-    H -- "Valid" --> I["Simpan pilihan dan hitung ulang kelengkapan resmi"]
-    C -- "Gagal" --> J["Tampilkan status aman, tawarkan retry yang sesuai, lanjut manual"]
+    A["Buka TP Docs AI"] --> D{"Tujuan pengguna"}
+    D -->|"Lampirkan atau isi bagian"| B["Validasi file dan scan. Parser atau OCR sesuai halaman"]
+    B --> C["Simpan potongan di PostgreSQL dan klasifikasikan dokumen"]
+    C --> E["Ekstraksi berdasarkan skema bagian dari semua potongan relevan"]
+    D -->|"Tanya atau cek kelengkapan"| R["RAG: pencarian teks, field tersimpan dan kandidat terverifikasi"]
+    R -->|"Intent isi bagian"| E
+    R --> J["Jawab atau minta informasi tambahan dengan rujukan yang diizinkan"]
+    E --> K["NestJS verifikasi bukti, aturan field dan konflik"]
+    K -->|"Terverifikasi dan bebas konflik"| F["Isi field kosong tanpa menyimpan. Pengguna meninjau hasil"]
+    K -->|"Konflik, belum terverifikasi atau butuh keputusan"| P["Tampilkan pada panel untuk ditinjau"]
+    P -->|"Pengguna mengisi manual atau memilih kandidat yang valid"| H
+    F --> H["Periksa akses, versi dan validasi saat Simpan"]
+    H -->|"Konflik versi"| F
+    H -->|"Valid"| I["Simpan nilai dan hitung ulang kelengkapan resmi"]
+    B -->|"Gagal atau parsial"| Z["Tampilkan status per sumber dan bagian. Edit manual tetap tersedia"]
+    E -->|"Gagal atau parsial"| Z
 ```
 
-Tampilkan hasil AI langsung pada field kosong atau baris baru sebagai perubahan belum tersimpan beserta lokasi sumber jika diizinkan. Pengguna dapat mengoreksi hasil sebelum menyimpan. Jika beberapa sumber berbeda, tunjukkan alternatif dan biarkan pengguna memilih. Jika nilai sudah terisi, tampilkan perbandingan dan minta konfirmasi sebelum mengganti isian. Simpan form untuk menerapkan perubahan yang dipilih. Isian AI yang belum ditinjau dikecualikan dari autosave dan tidak menimpa edit manual yang belum disimpan. Usulan yang ditolak atau belum diterapkan tidak mengubah nilai maupun progres. Bila ada konflik versi, muat ulang bagian terkait, lalu tampilkan kembali perbandingan untuk ditinjau. Chat tersimpan secara pribadi dan dapat dibuka kembali meskipun pengguna berpindah bagian.
+Tampilkan kandidat terverifikasi dan bebas konflik langsung pada field kosong atau baris baru sebagai perubahan belum tersimpan beserta lokasi sumber jika diizinkan. Pengguna dapat mengoreksi hasil sebelum menyimpan. Jika beberapa sumber berbeda, tunjukkan alternatif dan biarkan pengguna memilih. Jika nilai sudah terisi, tampilkan perbandingan dan minta konfirmasi sebelum mengganti isian. Simpan form untuk menerapkan perubahan yang dipilih. Isian AI yang belum ditinjau dikecualikan dari autosave dan tidak menimpa edit manual yang belum disimpan. Usulan yang ditolak atau belum diterapkan tidak mengubah nilai maupun progres. Bila ada konflik versi, muat ulang bagian terkait, lalu tampilkan kembali perbandingan untuk ditinjau. Chat tersimpan secara pribadi dan dapat dibuka kembali meskipun pengguna berpindah bagian.
 
 Data yang berhasil disimpan dapat digunakan untuk jawaban berikutnya. Lampiran tervalidasi masuk ke pencarian setelah ekstraksi dan indeks siap. Pada bagian 11, AI menjelaskan kekurangan dari hasil validasi resmi. Perhitungan, kelayakan pembanding, penentuan metode dan tindakan generate tetap mengikuti workflow Local File. Alur diagram proses bisnis pada bagian sebelumnya tetap berlaku. Lihat [API workspace AI](../05-Architecture/API-Contract.md#api-workspace-ai-version-b).
 
@@ -117,4 +122,8 @@ Data yang berhasil disimpan dapat digunakan untuk jawaban berikutnya. Lampiran t
 | Dua sumber berbeda atau field sudah terisi | Tampilkan alternatif dan nilai saat ini. Minta konfirmasi jika pilihan menimpa nilai terisi. |
 | Pengguna lain mengubah salah satu bagian sebelum apply | Tolak batch dengan konflik versi. Semua bagian tetap pada nilai terbaru dan pengguna meninjau ulang. |
 | Rekan membuka draft yang sama atau hak pengguna dicabut saat job berjalan | Riwayat, usulan dan lampiran privat tidak terlihat. Rekan hanya melihat nilai yang sudah tersimpan dengan rujukan sesuai izin. Hasil job tidak disajikan kepada pengguna yang kehilangan akses. |
+| PDF campuran teks dan scan | OCR hanya untuk halaman tanpa teks. Potongan yang sukses memuat locator. Halaman gagal ditampilkan sebagai hasil parsial. |
+| Tabel keuangan lintas halaman atau daftar pemegang saham | Ekstraksi membaca semua potongan berurutan, menjaga baris serta identitas, dan menemukan nilai yang tidak muncul pada top-k chat. |
+| Kutipan tidak cocok atau penilaian FAR dan metode TP | Kandidat tanpa bukti valid tidak mengisi form. Penilaian pengguna tetap berstatus saran. |
+| Kuota habis atau rute berikutnya tidak diizinkan | Gunakan fallback gratis yang berizin jika tersedia. Tampilkan hasil parsial dan lanjutkan manual bila rute habis. |
 | Parser atau worker gagal, termasuk pada bagian 11 | Edit manual tetap tersedia. Progres dan tombol generate memakai validasi resmi atas data tersimpan. |

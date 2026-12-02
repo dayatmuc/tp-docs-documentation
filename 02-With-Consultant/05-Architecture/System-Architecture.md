@@ -663,13 +663,13 @@ flowchart LR
     QUEUE --> WORKER["NestJS Worker: otorisasi dan orkestrasi"]
     WORKER --> DB["PostgreSQL"]
     DB --> WORKER
-    WORKER --> AISVC["FastAPI privat: parsing dan RAG"]
+    WORKER --> AISVC["FastAPI privat: parsing, ekstraksi dan RAG chat"]
     AISVC --> PROVIDER["API AI eksternal"]
     PROVIDER --> AISVC
     AISVC -->|"Hasil terstruktur"| WORKER
 ```
 
-NestJS mengambil data yang diizinkan dari PostgreSQL dan memvalidasi hasil sebelum menyimpannya. FastAPI menggunakan adapter model dengan konfigurasi server. Groq adalah kandidat utama pilot. Lihat [arsitektur AI](./AI-Processing-Architecture.md#6-retrieval-untuk-percakapan-dan-autofill).
+NestJS mengambil data yang diizinkan dari PostgreSQL dan memvalidasi hasil sebelum menyimpannya. FastAPI menggunakan adapter model dengan konfigurasi server. Groq adalah kandidat utama pilot. Lihat [arsitektur AI](./AI-Processing-Architecture.md#6-ekstraksi-autofill-dan-rag-chat).
 
 ## 8. Security dan Tenant Boundary
 

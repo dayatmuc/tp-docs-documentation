@@ -12,7 +12,7 @@
 | Backend | NestJS |
 | Database yang direkomendasikan | PostgreSQL |
 | Payment gateway yang direkomendasikan | Xendit |
-| Strategi AI | RAG dengan PostgreSQL dan API eksternal. Groq untuk pilot. |
+| Strategi AI | Ekstraksi skema bagian untuk autofill dan RAG PostgreSQL untuk chat. API eksternal dengan Groq untuk pilot teks dan kandidat Z.ai untuk OCR. |
 
 Dokumen ini menetapkan rancangan teknologi awal TP Docs. Keputusan yang masih berstatus **Pending Validation** wajib diuji melalui proof of concept, benchmark, pemeriksaan biaya, dan pemeriksaan ketentuan penyedia sebelum digunakan pada production.
 
@@ -503,7 +503,7 @@ Output divalidasi terhadap schema. Jika `processSteps` tersedia, setiap langkah 
 
 ### 13.2 RAG dan API eksternal
 
-NestJS dan BullMQ menjalankan job untuk percakapan, autofill dan diagram. Worker menyeleksi input berizin dari PostgreSQL dan memanggil Python/FastAPI. Python menjalankan parsing, RAG, pemetaan field dan inferensi eksternal. NestJS memvalidasi dan menyimpan hasil. Groq menjadi kandidat utama pilot dan adapter provider di apps/ai dapat diganti lewat konfigurasi server. Lihat [arsitektur AI](./AI-Processing-Architecture.md#6-retrieval-untuk-percakapan-dan-autofill).
+NestJS dan BullMQ menjalankan job untuk percakapan, autofill dan diagram. Worker menyeleksi input berizin dari PostgreSQL dan memanggil Python/FastAPI. Python menjalankan parsing, OCR per halaman, ekstraksi skema untuk autofill dan RAG untuk chat melalui rute model per tugas. NestJS memvalidasi dan menyimpan hasil. Groq menjadi kandidat utama pilot dan adapter provider di apps/ai dapat diganti lewat konfigurasi server. Lihat [arsitektur AI](./AI-Processing-Architecture.md#6-ekstraksi-autofill-dan-rag-chat).
 
 ### 13.3 Batasan keamanan AI
 
