@@ -20,7 +20,7 @@ Urutan aktivitas pengguna dan keputusan bisnis tidak dibahas di sini. Detail ter
 - Node penyimpanan file pada diagram mewakili tabel `files` dan `file_blob_chunks` di PostgreSQL yang sama, bukan layanan penyimpanan eksternal.
 - Pekerjaan berat dijalankan oleh background worker.
 - Integrasi Resend, Xendit, AI, dan malware scanner menggunakan adapter; file memakai repository PostgreSQL internal.
-- Gemini API dan AI lokal merupakan dua alternatif deployment; implementasi final hanya memilih satu.
+- Worker mengorkestrasi job AI melalui FastAPI privat. Python menjalankan parsing, menyusun konteks RAG dan menggunakan API provider eksternal. Groq adalah kandidat utama pilot.
 - Seluruh endpoint backend menggunakan prefix `/api`.
 
 ---
@@ -66,7 +66,7 @@ flowchart LR
     subgraph EXTERNAL["Layanan Eksternal"]
         RESEND["Resend<br/>Transactional Email"]
         XENDIT["Xendit<br/>Payment Gateway"]
-        AI["Gemini API<br/>atau AI Lokal"]
+        AI["API AI eksternal"]
         MALWARE["Malware Scanner"]
     end
 
@@ -83,7 +83,8 @@ flowchart LR
     WORKER --> STORAGE
     WORKER --> RESEND
     WORKER --> XENDIT
-    WORKER --> AI
+    WORKER -->|"Kredensial layanan"| AISVC["FastAPI privat"]
+    AISVC --> AI
     WORKER --> MALWARE
 
     classDef actor fill:#f3f4f6,stroke:#4b5563,color:#111827
@@ -92,7 +93,7 @@ flowchart LR
     classDef external fill:#ffedd5,stroke:#ea580c,color:#7c2d12
 
     class OWNER,EMPLOYEE,ADMIN actor
-    class WEB,API,WORKER app
+    class WEB,API,WORKER,AISVC app
     class DB,REDIS,STORAGE data
     class RESEND,XENDIT,AI,MALWARE external
 ```
@@ -109,6 +110,318 @@ flowchart LR
 
 ## 4. Application Container Diagram
 
+### Struktur folder Lean Modular Monorepo
+
+```text
+tp-docs/
+├── apps/
+│   ├── web/                    # Next.js — Frontend
+│   ├── api/                    # NestJS — Backend & Worker
+│   └── ai/                     # Python — AI Processing
+│
+├── packages/
+│   └── contracts/              # Shared API contracts
+│
+├── docs/                       # Dokumentasi teknis
+├── .github/
+│   └── workflows/              # CI/CD
+│
+├── docker-compose.yml
+├── pnpm-workspace.yaml
+├── pnpm-lock.yaml
+├── package.json
+├── .gitignore
+└── README.md
+```
+
+| Lokasi | Isi dan tanggung jawab |
+| --- | --- |
+| `apps/web/src/` | `app/` untuk routing dan `app/providers.tsx`, `components/` untuk atoms, molecules, organisms dan templates, `features/` untuk state dan logika UI per fitur, serta `lib/` untuk utilitas umum. |
+| `apps/api/` | `prisma/` untuk skema dan migrasi. `src/modules/` berisi modul NestJS menurut fitur, dengan `src/common/`, `config/`, `database/` dan `queue/` untuk kebutuhan lintas modul. `src/main.ts` menjalankan REST API dan `src/worker.ts` menjalankan BullMQ melalui `worker.module.ts`. |
+| `apps/ai/` | `app/main.py` untuk FastAPI, `app/routers/` untuk API privat, `app/parsers/` untuk parsing, `app/services/` untuk RAG, pemetaan field dan diagram, serta `app/providers/`, `app/prompts/` dan `app/schemas/` untuk provider, prompt berversi dan schema Pydantic. Dependensi dikunci melalui `pyproject.toml` dan `uv.lock`. |
+| `packages/contracts/` | DTO dan schema TypeScript yang dibutuhkan web dan NestJS. FastAPI menerbitkan spesifikasi OpenAPI privat dari schema Python. |
+
+Dockerfile berada pada setiap aplikasi. Docker Compose menjalankan empat proses aplikasi: web, API, worker, dan AI Service. API dan worker memakai satu codebase serta build NestJS, dengan entry point dan kapasitas terpisah. pnpm mencakup web, API, dan contracts. `uv` mengelola Python. Nx dapat ditambahkan saat kebutuhan otomasi build meningkat.
+
+Web memuat halaman publik, portal User Induk dan Karyawan, serta portal Administrator.
+
+Pohon dasar mengikuti struktur usulan Lean Modular Monorepo.
+
+#### Detail apps/web
+
+```text
+apps/web/
+├── public/
+│
+├── src/
+│   ├── app/
+│   │   ├── layout.tsx
+│   │   ├── globals.css
+│   │   ├── providers.tsx
+│   │   │
+│   │   ├── (public)/
+│   │   │   ├── page.tsx
+│   │   │   └── pricing/
+│   │   │       └── page.tsx
+│   │   │
+│   │   ├── (auth)/
+│   │   │   ├── layout.tsx
+│   │   │   ├── login/
+│   │   │   ├── register/
+│   │   │   └── forgot-password/
+│   │   │
+│   │   ├── (portal)/
+│   │   │   ├── layout.tsx
+│   │   │   ├── dashboard/
+│   │   │   ├── local-files/
+│   │   │   ├── comparables/
+│   │   │   ├── organization/
+│   │   │   ├── members/
+│   │   │   ├── activities/
+│   │   │   ├── analytics/
+│   │   │   ├── subscription/
+│   │   │   └── settings/
+│   │   │
+│   │   └── admin/
+│   │       ├── layout.tsx
+│   │       ├── page.tsx
+│   │       ├── users/
+│   │       ├── organizations/
+│   │       ├── enterprise/
+│   │       ├── subscriptions/
+│   │       ├── payments/
+│   │       ├── operations/
+│   │       ├── maintenance/
+│   │       ├── integrations/
+│   │       ├── security/
+│   │       ├── data/
+│   │       └── settings/
+│   │
+│   ├── components/
+│   │   ├── atoms/
+│   │   ├── molecules/
+│   │   ├── organisms/
+│   │   └── templates/
+│   │
+│   ├── features/
+│   │   ├── auth/
+│   │   ├── local-file/
+│   │   ├── subscription/
+│   │   ├── organization/
+│   │   ├── payment/
+│   │   └── admin/
+│   │
+│   ├── lib/
+│   │   ├── api.ts
+│   │   ├── auth.ts
+│   │   └── utils.ts
+│   │
+│   └── proxy.ts
+│
+├── Dockerfile
+├── next.config.ts
+├── tsconfig.json
+└── package.json
+```
+
+Gunakan `proxy.ts` dengan Next.js 16 atau `middleware.ts` pada versi sebelumnya.
+
+##### Atomic Design di apps/web/src/components
+
+```text
+components/
+├── atoms/
+│   ├── button.tsx
+│   ├── input.tsx
+│   ├── badge.tsx
+│   ├── checkbox.tsx
+│   └── skeleton.tsx
+│
+├── molecules/
+│   ├── form-field.tsx
+│   ├── search-input.tsx
+│   ├── pagination.tsx
+│   └── status-indicator.tsx
+│
+├── organisms/
+│   ├── shared/
+│   │   ├── data-table.tsx
+│   │   └── confirmation-dialog.tsx
+│   ├── portal/
+│   │   ├── portal-sidebar.tsx
+│   │   └── local-file-navigation.tsx
+│   ├── admin/
+│   │   ├── admin-sidebar.tsx
+│   │   └── admin-user-table.tsx
+│   └── ai/
+│       ├── ai-chat-panel.tsx
+│       ├── ai-chat-composer.tsx
+│       └── ai-proposal-review.tsx
+│
+└── templates/
+    └── local-file-workspace.tsx
+```
+
+##### Fitur Local File di apps/web/src/features
+
+```text
+features/
+└── local-file/
+    ├── local-file.api.ts
+    ├── local-file.types.ts
+    ├── local-file.schema.ts
+    ├── use-local-file.ts
+    │
+    ├── sections/
+    │   ├── company-profile/
+    │   ├── ownership-management/
+    │   ├── business-strategy/
+    │   ├── financial-summary/
+    │   ├── affiliates-competitors/
+    │   ├── industry-overview/
+    │   ├── affiliated-transactions/
+    │   ├── far-analysis/
+    │   ├── method-selection/
+    │   ├── comparables/
+    │   └── review-generate/
+    │
+    └── ai/
+        ├── ai.api.ts
+        ├── ai.types.ts
+        ├── use-ai-chat.ts
+        └── use-ai-proposals.ts
+```
+
+##### Routing Local File
+
+```text
+app/(portal)/local-files/
+├── page.tsx
+├── create/
+│   └── page.tsx
+└── [id]/
+    ├── layout.tsx
+    ├── page.tsx
+    └── [section]/
+        └── page.tsx
+```
+
+#### Detail apps/api
+
+```text
+apps/api/
+├── prisma/
+│   ├── schema.prisma
+│   └── migrations/
+│
+├── src/
+│   ├── modules/
+│   │   ├── auth/
+│   │   ├── users/
+│   │   ├── organizations/
+│   │   ├── local-files/
+│   │   ├── subscriptions/
+│   │   ├── payments/
+│   │   ├── files/
+│   │   ├── documents/
+│   │   ├── ai/
+│   │   ├── notifications/
+│   │   ├── admin/
+│   │   └── audit/
+│   │
+│   ├── common/
+│   │   ├── guards/
+│   │   ├── decorators/
+│   │   ├── filters/
+│   │   └── interceptors/
+│   │
+│   ├── config/
+│   ├── database/
+│   ├── queue/
+│   │
+│   ├── app.module.ts
+│   ├── main.ts
+│   ├── worker.module.ts
+│   └── worker.ts
+│
+├── test/
+├── Dockerfile
+├── nest-cli.json
+├── tsconfig.json
+└── package.json
+```
+
+##### Contoh modul payments
+
+```text
+payments/
+├── payments.module.ts
+├── payments.controller.ts
+├── payments.service.ts
+├── payments.repository.ts
+│
+├── dto/
+│   ├── create-payment.dto.ts
+│   └── create-refund.dto.ts
+│
+├── providers/
+│   ├── payment-provider.interface.ts
+│   └── xendit.provider.ts
+│
+├── refund.service.ts
+├── webhook.service.ts
+└── payments.service.spec.ts
+```
+
+#### Detail apps/ai
+
+```text
+apps/ai/
+├── app/
+│   ├── main.py
+│   ├── config.py
+│   │
+│   ├── routers/
+│   │   ├── chat.py
+│   │   ├── extraction.py
+│   │   └── generation.py
+│   │
+│   ├── services/
+│   │   ├── chat.py
+│   │   ├── extraction.py
+│   │   ├── field_mapping.py
+│   │   ├── retrieval.py
+│   │   └── business_process.py
+│   │
+│   ├── parsers/
+│   │   ├── pdf.py
+│   │   ├── docx.py
+│   │   └── spreadsheet.py
+│   │
+│   ├── providers/
+│   │   ├── base.py
+│   │   └── groq.py
+│   │
+│   ├── schemas/
+│   │   ├── chat.py
+│   │   ├── extraction.py
+│   │   └── proposal.py
+│   │
+│   └── prompts/
+│       ├── assistant.md
+│       ├── extraction.md
+│       ├── field_mapping.md
+│       └── business_process.md
+│
+├── tests/
+├── pyproject.toml
+├── uv.lock
+├── Dockerfile
+└── .env.example
+```
+
+Router FastAPI menerima pekerjaan dari worker melalui jaringan privat. NestJS memeriksa hak akses, menyediakan input yang diizinkan, dan menyimpan hasil yang telah divalidasi.
+
 Diagram container memperlihatkan komponen runtime utama dan jalur komunikasi di dalam platform.
 
 ```mermaid
@@ -122,7 +435,7 @@ flowchart TB
     subgraph APPLICATION["TP Docs Application"]
         WEB["apps/web<br/>Next.js<br/>Public + Portal + /admin"]
         API["apps/api<br/>NestJS Modular Monolith<br/>REST /api"]
-        WORKER["apps/worker<br/>NestJS + BullMQ"]
+        WORKER["apps/api · src/worker.ts<br/>NestJS + BullMQ"]
         DOCGEN["Document Generation<br/>DOCX + PDF Conversion"]
     end
 
@@ -155,7 +468,8 @@ flowchart TB
     WORKER --> DOCGEN
     WORKER --> RESEND
     WORKER --> XENDIT
-    WORKER --> AIPROVIDER
+    WORKER -->|"HTTPS privat"| AISVC["apps/ai<br/>Python + FastAPI"]
+    AISVC --> AIPROVIDER
     WORKER --> SCANNER
     WORKER -->|"Read runtime secret"| SECRET
 
@@ -166,7 +480,7 @@ flowchart TB
     classDef external fill:#ffedd5,stroke:#ea580c,color:#7c2d12
 
     class BROWSER,WAF client
-    class WEB,API,WORKER,DOCGEN app
+    class WEB,API,WORKER,AISVC,DOCGEN app
     class POSTGRES,REDIS,OBJECT,SECRET data
     class RESEND,XENDIT,AIPROVIDER,SCANNER external
 ```
@@ -175,10 +489,10 @@ flowchart TB
 
 - `apps/web` merupakan satu deployment untuk halaman publik, autentikasi, portal perusahaan, dan portal Administrator.
 - `apps/api` merupakan sumber authentication, authorization, tenant validation, dan business rule.
-- `apps/worker` menangani pekerjaan yang tidak harus selesai dalam request HTTP utama.
+- Entry point `apps/api/src/worker.ts` menangani pekerjaan asynchronous.
+- `apps/ai` menyediakan parsing dan pemrosesan AI melalui jaringan privat.
 - Worker dapat di-scale terpisah dari API.
-- AI lokal, bila dipilih, berjalan sebagai service tersendiri dan tidak berada dalam process API.
-- Secret hanya dibaca server-side oleh API, worker, atau AI service yang berwenang.
+- Secret hanya dibaca server-side oleh API atau worker yang berwenang.
 
 ---
 
@@ -200,7 +514,7 @@ flowchart TB
         LOCALFILE["Local File dan Benchmarking"]
         DOCUMENT["Document Generation<br/>dan File Management"]
         COMMERCIAL["Subscription, Quota, Billing,<br/>Payment, Refund, Withdrawal"]
-        AICONTENT["AI Content"]
+        AICONTENT["AI Content dan Workspace RAG"]
         NOTIFICATION["Notification"]
         GOVERNANCE["Audit dan Administrator"]
     end
@@ -209,7 +523,7 @@ flowchart TB
         STORAGEPORT["BinaryFileRepository"]
         PAYMENTPORT["PaymentProvider"]
         EMAILPORT["EmailProvider"]
-        AIPORT["AiProvider"]
+        AIPORT["AiProcessingClient"]
         REPOSITORYPORT["Repository Interfaces"]
         QUEUEPORT["JobQueue"]
     end
@@ -219,8 +533,7 @@ flowchart TB
         BINARYADAPTER["PostgreSQL Binary Repository"]
         XENDITADAPTER["Xendit Adapter"]
         RESENDADAPTER["Resend Adapter"]
-        GEMINIADAPTER["Gemini Adapter"]
-        LOCALAIADAPTER["Local AI Adapter"]
+        EXTERNALAIADAPTER["Client FastAPI privat"]
         BULLMQADAPTER["BullMQ Adapter"]
     end
 
@@ -252,8 +565,7 @@ flowchart TB
     STORAGEPORT --> BINARYADAPTER
     PAYMENTPORT --> XENDITADAPTER
     EMAILPORT --> RESENDADAPTER
-    AIPORT -.->|"Alternatif A"| GEMINIADAPTER
-    AIPORT -.->|"Alternatif B"| LOCALAIADAPTER
+    AIPORT -.->|"HTTPS privat"| EXTERNALAIADAPTER
     QUEUEPORT --> BULLMQADAPTER
 
     classDef presentation fill:#f3f4f6,stroke:#4b5563,color:#111827
@@ -264,7 +576,7 @@ flowchart TB
     class CONTROLLERS,GUARDS,WEBHOOKS presentation
     class IDENTITY,ORG,LOCALFILE,DOCUMENT,COMMERCIAL,AICONTENT,NOTIFICATION,GOVERNANCE module
     class STORAGEPORT,PAYMENTPORT,EMAILPORT,AIPORT,REPOSITORYPORT,QUEUEPORT port
-    class PRISMA,BINARYADAPTER,XENDITADAPTER,RESENDADAPTER,GEMINIADAPTER,LOCALAIADAPTER,BULLMQADAPTER adapter
+    class PRISMA,BINARYADAPTER,XENDITADAPTER,RESENDADAPTER,EXTERNALAIADAPTER,BULLMQADAPTER adapter
 ```
 
 ### 5.1 Dependency rule
@@ -272,7 +584,6 @@ flowchart TB
 - Domain dan application module bergantung pada interface, bukan SDK vendor.
 - Infrastructure adapter mengimplementasikan interface yang ditetapkan application layer.
 - Controller tidak mengakses Prisma, Redis, SDK Xendit, SDK Resend, atau repository file secara langsung.
-- Gemini adapter dan local AI adapter tidak digunakan bersamaan pada satu environment production.
 - Perubahan vendor tidak mengubah kontrak domain selama interface tetap kompatibel.
 
 ---
@@ -304,7 +615,8 @@ flowchart LR
     WORKER -->|"Read atau write chunks"| STORAGE
     WORKER --> RESEND
     WORKER --> XENDIT
-    WORKER --> AI
+    WORKER --> AISVC["FastAPI privat"]
+    AISVC --> AI
     WORKER --> SCANNER
 
     XENDIT ==>|"Payment, refund, payout webhook"| IDEMPOTENCY
@@ -319,7 +631,7 @@ flowchart LR
     classDef external fill:#ffedd5,stroke:#ea580c,color:#7c2d12
     classDef control fill:#f3f4f6,stroke:#4b5563,color:#111827
 
-    class WEB,API,WORKER app
+    class WEB,API,WORKER,AISVC app
     class DB,REDIS,STORAGE data
     class RESEND,XENDIT,AI,SCANNER external
     class IDEMPOTENCY control
@@ -336,56 +648,24 @@ flowchart LR
 
 ---
 
-## 7. AI Deployment Alternatives
+## 7. RAG dan API AI eksternal
 
-Kedua alternatif menggunakan kontrak `AiProvider` yang sama. Hanya satu adapter yang diaktifkan pada environment production setelah evaluasi kualitas, privasi, latency, kapasitas, dan biaya.
+Workspace mengambil konteks dari field tersimpan, potongan sumber dan percakapan pribadi yang diizinkan. Diagram proses bisnis memakai kontrak fase melalui port provider yang sama.
 
 ```mermaid
 flowchart LR
-    MODULE["AI Content Module<br/>NestJS"]
-    PORT["AiProvider Interface"]
-    NOTE["Pilih satu setelah evaluasi<br/>Tidak ada fallback otomatis"]
-
-    subgraph OPTION_API["Alternatif A — External API"]
-        GEMINIADAPTER["GeminiAiProvider"]
-        GEMINI["Gemini API"]
-        GEMINIADAPTER -->|"Structured request dan response"| GEMINI
-    end
-
-    subgraph OPTION_LOCAL["Alternatif B — Self-hosted AI"]
-        LOCALADAPTER["LocalAiProvider"]
-        FASTAPI["FastAPI<br/>Internal Inference API"]
-        MODEL["Local Model Server<br/>GPU"]
-        LOCALADAPTER --> FASTAPI
-        FASTAPI --> MODEL
-    end
-
-    MODULE --> PORT
-    PORT -.->|"Kandidat MVP"| GEMINIADAPTER
-    PORT -.->|"Kandidat setelah benchmark"| LOCALADAPTER
-    NOTE -.- PORT
-
-    classDef app fill:#dbeafe,stroke:#2563eb,color:#172554
-    classDef port fill:#fef3c7,stroke:#d97706,color:#78350f
-    classDef external fill:#ffedd5,stroke:#ea580c,color:#7c2d12
-    classDef note fill:#f3f4f6,stroke:#4b5563,color:#111827
-
-    class MODULE,GEMINIADAPTER,LOCALADAPTER,FASTAPI app
-    class PORT port
-    class GEMINI,MODEL external
-    class NOTE note
+    WEB["Next.js"] --> API["NestJS"]
+    API --> QUEUE["BullMQ"]
+    QUEUE --> WORKER["NestJS Worker: otorisasi dan orkestrasi"]
+    WORKER --> DB["PostgreSQL"]
+    DB --> WORKER
+    WORKER --> AISVC["FastAPI privat: parsing dan RAG"]
+    AISVC --> PROVIDER["API AI eksternal"]
+    PROVIDER --> AISVC
+    AISVC -->|"Hasil terstruktur"| WORKER
 ```
 
-### 7.1 Ketentuan bersama
-
-- Input disanitasi dan dibatasi pada data yang diperlukan.
-- Output wajib mengikuti schema fase proses bisnis yang ditentukan aplikasi.
-- Prompt dan respons mentah tidak ditulis pada application log.
-- Data pelanggan tidak digunakan untuk training otomatis.
-- Data dan hasil satu tenant tidak digunakan sebagai konteks tenant lain.
-- Kegagalan provider tidak menghapus uraian asli pengguna.
-
----
+NestJS mengambil data yang diizinkan dari PostgreSQL dan memvalidasi hasil sebelum menyimpannya. FastAPI menggunakan adapter model dengan konfigurasi server. Groq adalah kandidat utama pilot. Lihat [arsitektur AI](./AI-Processing-Architecture.md#6-retrieval-untuk-percakapan-dan-autofill).
 
 ## 8. Security dan Tenant Boundary
 
@@ -488,7 +768,7 @@ flowchart TB
             WEB["Next.js Web Container"]
             API["NestJS API Container"]
             WORKER["BullMQ Worker Container"]
-            LOCALAI["FastAPI + Local Model<br/>Hanya jika AI lokal dipilih"]
+            AISVC["Python FastAPI Container · privat"]
         end
 
         subgraph MANAGED_DATA["Managed Data Services"]
@@ -502,7 +782,7 @@ flowchart TB
     subgraph EXTERNAL["External Services"]
         RESEND["Resend"]
         XENDIT["Xendit"]
-        GEMINI["Gemini API<br/>Hanya jika API dipilih"]
+        EXTERNALAI["API AI eksternal"]
         SCANNER["Malware Scanner"]
     end
 
@@ -524,8 +804,8 @@ flowchart TB
     WORKER --> RESEND
     WORKER --> XENDIT
     WORKER --> SCANNER
-    WORKER -.->|"Alternatif API"| GEMINI
-    WORKER -.->|"Alternatif lokal"| LOCALAI
+    WORKER -->|"HTTPS privat"| AISVC
+    AISVC -->|"HTTPS"| EXTERNALAI
 
     classDef environment fill:#f3f4f6,stroke:#4b5563,color:#111827
     classDef app fill:#dbeafe,stroke:#2563eb,color:#172554
@@ -533,16 +813,15 @@ flowchart TB
     classDef external fill:#ffedd5,stroke:#ea580c,color:#7c2d12
 
     class DEV,STAGING,PROD,EDGE environment
-    class WEB,API,WORKER,LOCALAI app
+    class WEB,API,WORKER,AISVC app
     class POSTGRES,REDIS,STORAGE,SECRETS data
-    class RESEND,XENDIT,GEMINI,SCANNER external
+    class RESEND,XENDIT,EXTERNALAI,SCANNER external
 ```
 
 ### 9.1 Deployment constraints
 
 - Development, staging, dan production tidak berbagi database, Redis, API key, atau credential payment.
-- Web, API, dan worker dapat di-scale secara terpisah.
-- AI lokal menggunakan compute GPU terpisah dari API utama.
+- Web, proses API, proses worker, dan FastAPI dapat di-scale secara terpisah.
 - Managed PostgreSQL dan Redis direkomendasikan untuk production.
 - Region cloud, malware scanner, dan model AI final berstatus **Pending Validation**.
 - Backup, retensi, dan disaster recovery mengikuti Non-Functional Requirements.
@@ -555,14 +834,15 @@ flowchart TB
 | --- | --- | --- |
 | Next.js Web | Rendering UI, route, session boundary awal, dan pemanggilan `/api` | Mengakses database atau menyimpan secret provider |
 | NestJS API | Authentication, authorization, tenant validation, business rule, dan kontrak REST | Mempercayai role, harga, tenant, atau file ID dari frontend tanpa validasi |
-| BullMQ Worker | Menjalankan pekerjaan asynchronous dan retry terkontrol | Menjalankan job tanpa tenant context atau idempotency |
+| BullMQ Worker | Orkestrasi dan retry job. Validasi serta persistence hasil Python. | Menjalankan job tanpa tenant context atau idempotency |
+| Python FastAPI | Parsing, penyusunan konteks RAG, inferensi API, dan hasil terstruktur | Mengubah Local File atau menerima request frontend |
 | PostgreSQL | Data bisnis, metadata `files`, chunk biner `file_blob_chunks`, status, dan audit log | Mengekspos isi chunk ke browser atau mengambilnya pada query daftar |
 | Redis | Queue, lock sementara, rate-control, dan cache terbatas | Menjadi sumber kebenaran data bisnis permanen |
 | PostgreSQL Binary Repository | Upload, template, benchmarking, DOCX, dan PDF privat | Mengekspos BLOB langsung atau mengambilnya pada query daftar |
 | Document Generator | Menghasilkan DOCX dan PDF dari snapshot data tervalidasi | Mengubah business data sumber |
 | Resend Adapter | Mengirim email transactional dan memetakan delivery status | Menjadi mailbox pelanggan atau menyimpan password/reset token pada log |
 | Xendit Adapter | Payment, refund, balance, payout, webhook, dan status mapping | Menetapkan harga paket atau mengubah business rule |
-| AI Adapter | Mengubah request internal menjadi request provider dan memvalidasi output | Menyimpan prompt lintas tenant atau melatih model otomatis dari data pelanggan |
+| Adapter provider di Python | Memetakan request dan respons API AI ke schema internal. NestJS memvalidasi kembali hasil sebelum persistence. | Menyimpan prompt lintas tenant atau melatih model otomatis dari data pelanggan |
 | Malware Scanner | Memindai upload dan memberi hasil scan | Membuka akses file yang belum dinyatakan aman |
 | Secret Manager | Menyimpan dan merotasi credential runtime | Mengirim secret ke browser atau source code |
 
@@ -592,8 +872,7 @@ flowchart TB
 | Transactional email | `EmailProvider` | Resend adapter | Outbound API dan inbound delivery webhook | Dipilih |
 | Payment gateway | `PaymentProvider` | Xendit adapter | Outbound API dan inbound verified webhook | Kandidat utama; kontrak perlu validasi |
 | File storage | `BinaryFileRepository` | PostgreSQL binary repository | Server-side upload dan authenticated streaming | Aktif |
-| AI eksternal | `AiProvider` | Gemini adapter | Outbound API | Kandidat MVP |
-| AI lokal | `AiProvider` | Local AI adapter | Internal FastAPI | Pending Benchmark |
+| Pemrosesan AI | `AiProcessingClient` di NestJS | FastAPI privat dan adapter provider di Python | HTTPS privat dan outbound API | Groq untuk pilot |
 | Malware scanning | `MalwareScanner` | Provider adapter | Internal atau outbound API | Vendor Pending Validation |
 
 ---
@@ -602,13 +881,12 @@ flowchart TB
 
 - Frontend mengunggah, membuka preview, dan mengunduh file hanya melalui endpoint NestJS `/api`; tidak ada akses langsung ke PostgreSQL atau penyimpanan file.
 - SDK vendor hanya berada pada infrastructure adapter.
-- Domain module tidak mengimpor SDK Resend, Xendit, Gemini, atau implementasi repository file.
+- Domain module tidak mengimpor SDK Resend, Xendit, provider AI, atau implementasi repository file.
 - Background job wajib idempotent, memiliki batas retry, dan membawa tenant context.
 - Webhook wajib diverifikasi dan dideduplicasi sebelum mengubah status internal.
 - Database—including metadata dan chunk file—Redis, search, dan queue harus mempertahankan isolasi organisasi.
 - Route protection frontend tidak menggantikan backend authorization.
 - Data rahasia tidak dimasukkan ke log, telemetry, atau error message.
-- Gemini API dan AI lokal tidak diaktifkan bersamaan sebagai fallback otomatis.
 - Perubahan arsitektur utama dicatat dalam Architecture Decision Record.
 
 ---

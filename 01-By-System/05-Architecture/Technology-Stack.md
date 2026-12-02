@@ -12,7 +12,7 @@
 | Backend | NestJS |
 | Database yang direkomendasikan | PostgreSQL |
 | Payment gateway yang direkomendasikan | Xendit |
-| Strategi AI | Gemini API atau model lokal — belum diputuskan |
+| Strategi AI | RAG dengan PostgreSQL dan API eksternal. Groq untuk pilot. |
 
 Dokumen ini menetapkan rancangan teknologi awal TP Docs. Keputusan yang masih berstatus **Pending Validation** wajib diuji melalui proof of concept, benchmark, pemeriksaan biaya, dan pemeriksaan ketentuan penyedia sebelum digunakan pada production.
 
@@ -29,7 +29,7 @@ Technology stack TP Docs dirancang untuk:
 - Menghindari duplikasi aplikasi web selama produk masih berada pada tahap MVP.
 - Memudahkan pemisahan layanan pada masa depan tanpa memulai dengan microservices yang terlalu kompleks.
 - Menjaga kode mudah diuji melalui pemisahan domain, application service, dan infrastructure.
-- Memungkinkan penggunaan AI melalui API eksternal ataupun model lokal dengan kontrak aplikasi yang sama.
+- Memakai kontrak provider API eksternal yang sama untuk hasil terstruktur.
 
 ### 2.1 Prinsip utama
 
@@ -47,7 +47,7 @@ Technology stack TP Docs dirancang untuk:
 
 | Area | Teknologi yang direncanakan | Status/Alasan |
 | --- | --- | --- |
-| Monorepo | Nx + pnpm workspace | Direkomendasikan untuk mengelola aplikasi dan library bersama |
+| Monorepo | pnpm Workspace + uv | TypeScript dan Python menggunakan pengelola dependensi masing-masing |
 | Web | Next.js App Router + TypeScript | Satu aplikasi untuk publik, autentikasi, portal, dan Administrator |
 | Styling | Tailwind CSS | Utility styling dan konsistensi responsive UI |
 | UI primitives | shadcn/ui | Digunakan selektif dan tetap diklasifikasikan menurut Atomic Design |
@@ -60,8 +60,8 @@ Technology stack TP Docs dirancang untuk:
 | File storage | PostgreSQL `bytea` chunks | Metadata pada `files`; isi biner 1 MiB per chunk pada `file_blob_chunks`, maksimum 50 MB per file |
 | Worker | NestJS/BullMQ worker | Generate dokumen, email Resend, file scan, AI job, dan webhook processing |
 | Document generation | Template DOCX + PDF conversion service | Menghasilkan Word dan PDF secara asynchronous |
-| AI API | Gemini API | Kandidat MVP; final provider Pending Evaluation |
-| AI lokal | Python + FastAPI + model server | Kandidat self-hosted; model dan kebutuhan GPU Pending Benchmark |
+| AI runtime | Python, FastAPI, uv, Pydantic | Pemrosesan AI privat melalui apps/ai |
+| AI API | Groq qwen/qwen3.8-27b | Kandidat utama pilot kuota gratis |
 | Payment gateway | Xendit | Kandidat utama pembayaran, refund, dan payout; fitur kontrak wajib diverifikasi |
 | Email | Resend + React Email | Email transactional untuk verifikasi, undangan, reset password, billing, dan notifikasi |
 | Container | Docker | Konsistensi development, staging, dan production |
@@ -72,33 +72,7 @@ Technology stack TP Docs dirancang untuk:
 
 ## 4. Struktur Monorepo
 
-TP Docs menggunakan satu monorepo agar kontrak API, tipe data, konfigurasi, dan aturan kualitas dapat digunakan bersama tanpa menduplikasi implementasi.
-
-```text
-tp-docs/
-├── apps/
-│   ├── web/                         # Satu aplikasi Next.js
-│   ├── api/                         # NestJS modular monolith
-│   ├── worker/                      # BullMQ background worker
-│   └── ai-service/                  # FastAPI hanya jika AI lokal dipilih
-│
-├── libs/
-│   ├── contracts/                   # DTO/schema yang aman digunakan lintas aplikasi
-│   ├── domain/                      # Value object dan domain primitive bersama
-│   ├── config/                      # Validasi konfigurasi dan environment
-│   ├── payment/                     # Interface payment provider dan tipe status
-│   ├── binary-file/                 # BinaryFileRepository PostgreSQL
-│   ├── notification/                # Interface email/notifikasi
-│   ├── ai/                          # Kontrak request/output AI
-│   ├── observability/               # Logging, metrics, dan correlation ID
-│   └── testing/                     # Test fixture dan helper
-│
-├── tooling/                         # Konfigurasi lint, format, dan generator internal
-├── docker/                          # Image dan konfigurasi container
-├── nx.json
-├── pnpm-workspace.yaml
-└── package.json
-```
+Pohon folder utama dan entry point tercantum di [System Architecture](./System-Architecture.md#struktur-folder-lean-modular-monorepo). Struktur memakai pnpm Workspace untuk web, API, dan packages/contracts, serta uv untuk FastAPI. Nx dapat ditambahkan saat kebutuhan tooling meningkat.
 
 ### 4.1 Alasan `web` dan portal Administrator digabung
 
@@ -119,82 +93,7 @@ Penggabungan aplikasi web **bukan berarti aksesnya digabung**. Otorisasi tetap d
 
 ### 5.1 Struktur aplikasi web
 
-```text
-apps/web/src/
-├── app/
-│   ├── globals.css                  # Import Tailwind, reset, dan variabel tema shadcn/ui
-│   ├── (public)/
-│   │   ├── page.tsx
-│   │   └── pricing/
-│   │       └── page.tsx
-│   │
-│   ├── (auth)/
-│   │   ├── login/
-│   │   │   └── page.tsx
-│   │   ├── register/
-│   │   │   └── page.tsx
-│   │   └── forgot-password/
-│   │       └── page.tsx
-│   │
-│   ├── (portal)/
-│   │   ├── layout.tsx
-│   │   ├── dashboard/
-│   │   │   └── page.tsx
-│   │   ├── local-files/
-│   │   │   └── page.tsx
-│   │   ├── subscription/
-│   │   │   └── page.tsx
-│   │   ├── members/
-│   │   │   └── page.tsx
-│   │   └── settings/
-│   │       └── page.tsx
-│   │
-│   └── admin/
-│       ├── layout.tsx
-│       ├── page.tsx
-│       ├── users/
-│       │   └── page.tsx
-│       ├── organizations/
-│       │   └── page.tsx
-│       ├── subscriptions/
-│       │   └── page.tsx
-│       ├── payments/
-│       │   └── page.tsx
-│       ├── withdrawals/
-│       │   └── page.tsx
-│       ├── refunds/
-│       │   └── page.tsx
-│       ├── maintenance/
-│       │   └── page.tsx
-│       └── security/
-│           └── page.tsx
-│
-├── components/
-│   ├── atoms/
-│   ├── molecules/
-│   ├── organisms/
-│   ├── templates/
-│   └── index.ts
-│
-├── features/
-│   ├── authentication/
-│   ├── local-file/
-│   ├── subscription/
-│   ├── membership/
-│   ├── payment/
-│   └── administrator/
-│
-├── infrastructure/
-│   ├── Container/
-│   ├── Grid/
-│   ├── Stack/
-│   └── ErrorBoundary/
-│
-├── lib/
-├── hooks/
-├── providers/
-└── middleware.ts
-```
+Lihat [pohon folder web](./System-Architecture.md#detail-appsweb), termasuk rincian Atomic Design dan route Local File.
 
 ### 5.2 Pembagian tanggung jawab frontend
 
@@ -204,9 +103,8 @@ apps/web/src/
 | `app/globals.css` | Import Tailwind, reset global minimum, dan variabel tema yang diperlukan shadcn/ui |
 | `components/` | Komponen visual sesuai tingkat Atomic Design |
 | `features/` | Logic UI per fitur, hook, mapper, action, dan state yang spesifik domain |
-| `infrastructure/` | Primitive layout/teknis yang bukan elemen Atomic Design |
 | `lib/` | Client API, formatter, helper umum, dan utilitas aman |
-| `providers/` | Session, query client, theme, dan context tingkat aplikasi |
+| `app/providers.tsx` | Session, query client, theme, dan context tingkat aplikasi |
 
 Business rule tidak ditempatkan di komponen visual. Validasi otoritatif tetap berada pada backend.
 
@@ -353,7 +251,7 @@ Route Administrator tetap menggunakan `/admin/**`. Nama route bukan kontrol keam
 
 Lapisan pengamanan yang wajib diterapkan:
 
-1. `middleware.ts` melakukan pemeriksaan awal session dan role untuk pengalaman navigasi.
+1. `proxy.ts` pada Next.js 16 atau `middleware.ts` pada versi sebelumnya melakukan pemeriksaan awal session dan role untuk pengalaman navigasi.
 2. Layout Administrator memverifikasi session sebelum merender halaman.
 3. Setiap endpoint NestJS menggunakan authentication guard dan permission guard.
 4. Service backend memvalidasi kewenangan pada resource yang diminta.
@@ -376,74 +274,11 @@ Komponen diskon: modul NestJS `DiscountPricingService`, tabel PostgreSQL kampany
 
 ### 8.1 Struktur modul
 
-```text
-apps/api/src/
-├── modules/
-│   ├── identity/
-│   ├── organization/
-│   ├── membership/
-│   ├── local-file/
-│   ├── document-generation/
-│   ├── benchmarking/
-│   ├── ai-content/
-│   ├── subscription/
-│   ├── quota/
-│   ├── billing/
-│   ├── payment/
-│   ├── refund/
-│   ├── withdrawal/
-│   ├── notification/
-│   ├── file-management/
-│   ├── audit/
-│   ├── administrator/
-│   └── health/
-│
-├── common/
-│   ├── auth/
-│   ├── guards/
-│   ├── decorators/
-│   ├── interceptors/
-│   ├── filters/
-│   ├── validation/
-│   └── observability/
-│
-├── infrastructure/
-│   ├── database/
-│   ├── queue/
-│   ├── binary-file/
-│   ├── payment/
-│   ├── email/
-│   ├── malware-scanner/
-│   └── ai/
-│
-└── main.ts
-```
+Lihat [pohon folder API](./System-Architecture.md#detail-appsapi) untuk modul per fitur dan kedua entry point NestJS.
 
 ### 8.2 Struktur internal modul
 
-Setiap modul domain menggunakan pemisahan tanggung jawab berikut:
-
-```text
-payment/
-├── domain/
-│   ├── entities/
-│   ├── value-objects/
-│   ├── events/
-│   └── repositories/
-├── application/
-│   ├── commands/
-│   ├── queries/
-│   ├── services/
-│   └── dto/
-├── infrastructure/
-│   ├── persistence/
-│   └── providers/
-└── presentation/
-    ├── controllers/
-    └── presenters/
-```
-
-Pemisahan ini dapat disederhanakan untuk modul kecil. Tujuannya adalah menjaga batas tanggung jawab, bukan menambah folder tanpa kebutuhan.
+Letakkan module, controller, service, repository, dan tes dekat fitur yang memilikinya. Gunakan folder DTO dan adapter jika modul membutuhkannya. Adapter Xendit berada di modul payments. Client FastAPI berada di modul ai. Kontrak lintas web dan API berada di packages/contracts.
 
 ### 8.3 Penerapan OOP dan SOLID
 
@@ -634,11 +469,10 @@ Detail kontrak dan visual tersedia pada [Document Generation Architecture](./Doc
 
 ## 13. AI Content Generation
 
-AI merupakan fitur opsional untuk membentuk draft fase skema proses bisnis dari uraian wajib dan daftar langkah opsional milik pengguna. AI bukan pemberi opini pajak, bukan pengganti komponen Local File lainnya, dan hasilnya wajib ditinjau pengguna jika fitur digunakan. Kegagalan AI tidak menghalangi penyimpanan uraian atau penyelesaian Local File.
+AI mendukung percakapan dan autofill pada Version B serta pembuatan diagram proses bisnis. Pengisian manual tetap tersedia ketika pemrosesan AI gagal.
 
 ### 13.1 Kontrak output bersama
 
-Baik Gemini API maupun AI lokal menerima kontrak input dan menghasilkan struktur yang sama:
 
 ```ts
 type ProcessStepInput = {
@@ -667,57 +501,17 @@ type BusinessProcessPhase = {
 
 Output divalidasi terhadap schema. Jika `processSteps` tersedia, setiap langkah harus menghasilkan tepat satu fase dengan `sourceStepId` yang sesuai dan urutan yang sama. Respons bebas yang tidak sesuai schema tidak disimpan ke Local File. Jika AI tidak digunakan, uraian bisnis tetap menjadi bagian Local File tanpa diagram fase.
 
-### 13.2 Opsi A — Gemini API
+### 13.2 RAG dan API eksternal
 
-Gemini API menjadi kandidat untuk MVP karena implementasi lebih cepat dan tidak membutuhkan pengelolaan GPU.
+NestJS dan BullMQ menjalankan job untuk percakapan, autofill dan diagram. Worker menyeleksi input berizin dari PostgreSQL dan memanggil Python/FastAPI. Python menjalankan parsing, RAG, pemetaan field dan inferensi eksternal. NestJS memvalidasi dan menyimpan hasil. Groq menjadi kandidat utama pilot dan adapter provider di apps/ai dapat diganti lewat konfigurasi server. Lihat [arsitektur AI](./AI-Processing-Architecture.md#6-retrieval-untuk-percakapan-dan-autofill).
 
-Komponen:
-
-- `AiGenerationService` pada application layer.
-- `GeminiAiProvider` pada infrastructure layer.
-- Structured prompt dan structured output/schema validation.
-- Secret API disimpan pada secret manager.
-- Batas token, timeout, retry terbatas, dan usage monitoring.
-- Log biaya hanya menyimpan metadata penggunaan, bukan uraian lengkap pelanggan.
-
-Hal yang wajib divalidasi sebelum production:
-
-- Region pemrosesan dan kebijakan penggunaan data.
-- Retensi prompt dan respons oleh provider.
-- Tarif token aktual.
-- Rate limit dan quota.
-- Kualitas Bahasa Indonesia dan konsistensi structured output.
-
-### 13.3 Opsi B — AI lokal
-
-Jika AI lokal dipilih, arsitektur menggunakan:
-
-- Python.
-- FastAPI sebagai internal inference API.
-- Model server terpisah dari aplikasi utama.
-- Queue dan concurrency limit.
-- GPU server sesuai hasil benchmark.
-- Health check dan timeout.
-- Model artifact storage dan versioning.
-
-Kandidat awal untuk benchmark:
-
-| Kandidat | Posisi evaluasi |
-| --- | --- |
-| Qwen2.5-7B-Instruct | Kandidat utama awal untuk structured instruction dan multilingual |
-| Gemma 3 4B IT | Kandidat lebih ringan untuk menguji kebutuhan resource |
-| Qwen3-8B | Kandidat tambahan apabila lisensi, kualitas, dan resource sesuai |
-
-Nama model final, lisensi, VRAM, quantization, concurrency, dan target response time berstatus **Pending Benchmark**.
-
-### 13.4 Batasan keamanan AI
+### 13.3 Batasan keamanan AI
 
 - Prompt tidak boleh memasukkan data yang tidak diperlukan.
 - Data satu tenant tidak digunakan untuk konteks tenant lain.
 - Data pelanggan tidak digunakan untuk melatih ulang model secara otomatis.
 - Prompt dan respons mentah tidak dicatat pada application log.
 - Kegagalan AI tidak menghapus uraian asli.
-- Tidak ada fallback otomatis dari AI lokal ke API atau sebaliknya tanpa keputusan arsitektur yang eksplisit.
 - Pengguna wajib menerima atau generate ulang hasil sebelum hasil digunakan oleh Local File.
 
 ---
@@ -850,7 +644,7 @@ Secret berikut wajib disimpan pada secret manager:
 - Redis credential.
 - JWT/session signing key.
 - Xendit secret dan webhook verification token.
-- Gemini API key.
+- API key provider untuk FastAPI dan kredensial privat Worker–FastAPI.
 - `RESEND_API_KEY`, alamat pengirim, dan alamat reply-to.
 - Malware scanner credential.
 
@@ -893,8 +687,8 @@ Setiap lingkungan menggunakan database, Redis, payment credential, Resend creden
 | --- | --- |
 | `web` | Next.js untuk publik, portal perusahaan, dan Administrator |
 | `api` | NestJS API modular monolith |
-| `worker` | Queue worker untuk pekerjaan asynchronous |
-| `ai-service` | Hanya dideploy jika AI lokal dipilih |
+| `worker` | Entry point apps/api/src/worker.ts untuk BullMQ |
+| `ai` | FastAPI privat untuk parsing dan pemrosesan AI |
 | PostgreSQL | Database terkelola |
 | Redis | Cache/queue terkelola |
 | PostgreSQL binary tables | File privat, template, dan hasil dokumen |
@@ -903,8 +697,7 @@ Setiap lingkungan menggunakan database, Redis, payment credential, Resend creden
 
 - Aplikasi dikemas menggunakan Docker.
 - Production direkomendasikan menggunakan managed PostgreSQL dan managed Redis.
-- Web, API, dan worker dapat di-scale secara terpisah.
-- AI lokal harus berada pada node GPU terpisah agar tidak memengaruhi API utama.
+- Web, proses API, proses worker, dan FastAPI dapat di-scale secara terpisah.
 - Migration database dijalankan sebagai langkah deployment terkontrol.
 - Deployment menggunakan health check dan rollback aplikasi.
 - Backup, retention, dan disaster recovery mengikuti Non-Functional Requirements.
@@ -1018,8 +811,7 @@ Audit log tidak menyimpan password, token, API key, isi lengkap Local File, NPWP
 | Keputusan | Kandidat/Rekomendasi | Validasi yang diperlukan |
 | --- | --- | --- |
 | Database final | PostgreSQL | Kemampuan tim, biaya managed service, dan proof of concept |
-| AI final | Gemini API atau AI lokal | Kualitas, privasi, latency, concurrency, dan total biaya |
-| Model AI lokal | Qwen2.5-7B-Instruct sebagai benchmark awal | Lisensi, Bahasa Indonesia, structured output, VRAM, dan throughput |
+| Provider produksi | Evaluasi setelah pilot Groq | Akurasi, privasi, latency, kapasitas, dan kuota |
 | Payment gateway final | Xendit | Approval merchant, channel, biaya, refund, payout, settlement, dan mata uang |
 | Mata uang pelanggan asing | IDR untuk MVP | Dukungan kartu internasional dan kebijakan provider |
 | Kebijakan refund | Belum final | Batas waktu, kelayakan, nilai, channel, dan dampak akses |
