@@ -26,7 +26,7 @@ URL versioning belum digunakan. Breaking change memerlukan strategi versioning t
 ## 2. Prinsip Kontrak
 
 1. Browser hanya memanggil NestJS.
-2. Frontend tidak memanggil database, payment provider, Resend, Gemini, FastAPI, atau vLLM secara langsung.
+2. Frontend tidak memanggil database, payment provider, Resend, FastAPI privat, atau provider AI eksternal secara langsung.
 3. Backend tidak mempercayai `organizationId`, role, harga, status, atau ownership dari frontend tanpa validasi.
 4. Semua mutation sensitif menggunakan audit log.
 5. Payment, generation, promotion, dan webhook menggunakan idempotency.
@@ -760,20 +760,26 @@ Aturan:
 - Jangan log payload rahasia.
 - Webhook tidak menggunakan session browser.
 
-## 29. Internal Worker dan AI Service
+## 29. Internal Worker
 
 Endpoint berikut tidak dipublikasikan ke internet:
 
 | Method | Endpoint | Caller | Fungsi |
 | --- | --- | --- | --- |
-| POST | `/internal/ai/business-process/generate` | AI Worker | Generate fase |
-| GET | `/internal/health/live` | Monitor internal | Liveness FastAPI |
-| GET | `/internal/health/ready` | Worker/monitor | Model readiness |
 | POST | `/internal/documents/convert-pdf` | Document Worker bila service terpisah | Convert DOCX |
 | POST | `/internal/files/scan` | File Worker | Malware scan |
 | POST | `/internal/notifications/send` | Worker internal bila service dipisah | Kirim email |
 
 Komunikasi memakai private network dan service credential. Browser tidak menerima URL internal.
+
+### Kontrak privat Worker–FastAPI
+
+| Method dan path | Input | Hasil |
+| --- | --- | --- |
+| POST /internal/ai/parse | Body biner dari PostgreSQL yang di-stream oleh worker, media type tervalidasi, job ID dan correlation ID | Potongan hasil ekstraksi dengan referensi halaman, sheet atau baris jika tersedia |
+| POST /internal/ai/process | Job ID, correlation ID, operasi CHAT, AUTOFILL atau BUSINESS_PROCESS_DIAGRAM, versi skema, instruksi pengguna dan konteks yang sudah difilter NestJS | Jawaban, usulan field yang merujuk ID sumber yang diberikan, atau fase diagram sesuai operasi |
+
+Worker memanggil FastAPI melalui HTTPS privat dan kredensial layanan yang dikelola di secret manager. FastAPI mendokumentasikan schema request/response melalui OpenAPI privat dan Pydantic. Cek ukuran, tipe upload, anggaran konteks dan output sebelum pemrosesan. Terapkan batas waktu pada kedua sisi. HTTP 422 menandakan input atau output tidak valid, 429 menandakan batas penggunaan dan dapat menyertakan Retry-After, sedangkan timeout atau kegagalan sementara dipetakan ke status job aman. Worker melakukan retry terbatas dengan job ID yang sama dan mencegah persistence ganda. Browser mengakses status melalui REST NestJS.
 
 ## 30. Payload Penting Konsultasi
 
@@ -990,3 +996,23 @@ Audit tidak menyimpan password, token, full document text, comment body penuh, N
 - [Document Generation Architecture](./Document-Generation-Architecture.md)
 - [ERD](../04-Database/ERD.dbml)
 - [Functional Requirements](../01-Requirements/Functional-Requirements.md)
+
+## API workspace AI Version B
+
+Semua path di bawah berada di bawah `/api/local-files/{localFileId}/ai-workspace`. Otorisasi terbatas pada User Induk dan Karyawan yang berhak mengubah draft, dengan pembatasan pemilik thread dan hak tiap sumber. Konsultan tidak termasuk.
+
+| Method | Path | Fungsi |
+| --- | --- | --- |
+| GET / POST | `/threads` | Daftar percakapan pribadi atau buat percakapan baru |
+| GET | `/threads/{threadId}/messages` | Ambil riwayat pribadi secara bertahap |
+| POST | `/threads/{threadId}/messages` | Kirim teks, cakupan konteks, dan ID sumber privat yang sudah diunggah, lalu terima `202`, `messageId` dan status |
+| GET / POST | `/threads/{threadId}/sources` | Lihat daftar/status sumber atau unggah lampiran melalui NestJS |
+| GET | `/threads/{threadId}/messages/{messageId}` | Lihat status, jawaban atau pertanyaan lanjutan, serta usulan autofill dan sumber yang diizinkan |
+| POST | `/threads/{threadId}/proposals/apply` | Terapkan item terpilih dalam satu transaksi |
+| POST | `/threads/{threadId}/proposals/reject` | Tandai item pending yang dipilih sebagai ditolak tanpa mengubah form |
+
+Konteks pesan menyebut `scope` berupa `SECTION` atau `LOCAL_FILE` serta `sectionCode` saat memilih SECTION. Pesan boleh berisi teks dan/atau referensi lampiran. Hasil usulan memuat ID item, kode bagian, target field atau baris sesuai skema, nilai saat ini, nilai usulan, versi dasar bagian, konflik, dan lokasi sumber bila tersedia. Status pemrosesan menyatakan antre, diproses, selesai, atau gagal dengan kode aman. Bila indeks belum siap, tampilkan status sumber dan gunakan konteks yang telah siap. Kuota habis dipetakan ke AI_RATE_LIMITED, dan kegagalan provider ke AI_PROVIDER_UNAVAILABLE. Edit manual tetap tersedia.
+
+Frontend memakai hasil untuk langsung mengisi field kosong atau baris baru sebagai perubahan belum tersimpan. Isian yang sudah terisi, termasuk edit manual yang belum tersimpan, memerlukan konfirmasi sebelum diganti. Keluarkan hasil AI yang belum ditinjau dari autosave. Setelah pengguna meninjau form, apply menerima ID item terpilih, nilai edit opsional, konfirmasi penggantian untuk tiap item yang menimpa nilai terisi, serta versi yang ditinjau untuk seluruh bagian terpilih. Gunakan `Idempotency-Key` untuk pengiriman dan apply. Terapkan satu kali terhadap item pending, kembalikan versi bagian baru dan progres resmi. Bila satu versi dasar atau yang ditinjau tidak sesuai, kembalikan `409` dengan kode bagian yang konflik tanpa perubahan. Nilai atau target invalid mengembalikan kesalahan validasi editor tanpa perubahan. Akses yang telah dicabut dan ID sumber atau thread milik pihak lain mengikuti aturan penolakan resource yang berlaku.
+
+Lihat [data workspace AI](../04-Database/Data-Dictionary.md#data-workspace-ai-version-b).

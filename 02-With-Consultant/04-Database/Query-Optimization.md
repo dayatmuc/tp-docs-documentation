@@ -434,3 +434,7 @@ Tambahan query budget:
 | Request detail | Nested select terbatas; tidak memuat seluruh working copy kecuali diperlukan |
 
 Test N+1 membandingkan 5 dan 100 assignment/comment. Jumlah query tidak boleh tumbuh linear.
+
+## Retrieval RAG workspace AI
+
+Ambil field sesuai bagian dan tipe permintaan dari draft tersimpan. Untuk lampiran, batasi query berdasarkan tenant, Local File, pemilik thread, dan izin file. Join hanya sumber READY dan potongan dari ekstraksi aktif. Urutkan potongan relevan menurut pencarian teks PostgreSQL, beri batas hasil, lalu dekripsi isi potongan terpilih. Indeks GIN search_vector mendukung pencarian. Worker NestJS mengirim kandidat yang lolos akses ke FastAPI untuk penyusunan konteks RAG. Kontrol akses tetap berlaku saat mengambil isi, mengirim konteks, dan menyajikan hasil.

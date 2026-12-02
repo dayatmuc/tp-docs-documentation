@@ -906,6 +906,7 @@ Table local_file_section_progress {
   organization_id uuid [not null, ref: > organizations.id]
   local_file_id uuid [not null, ref: > local_files.id]
   section_code varchar(80) [not null]
+  version int [not null, default: 1]
   status section_status [not null, default: 'NOT_STARTED']
   completion_percent int [not null, default: 0]
   validation_errors jsonb
@@ -1129,6 +1130,109 @@ Table file_extractions {
   indexes {
     (organization_id, local_file_id, created_at) [name: 'idx_file_extractions_document']
     (status, created_at) [name: 'idx_file_extractions_worker']
+  }
+}
+
+Table ai_workspace_threads {
+  id uuid [pk]
+  organization_id uuid [not null, ref: > organizations.id]
+  local_file_id uuid [not null, ref: > local_files.id]
+  owner_user_id uuid [not null, ref: > users.id]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (organization_id, local_file_id, owner_user_id, updated_at) [name: 'idx_ai_workspace_thread_owner']
+  }
+}
+
+Table ai_workspace_messages {
+  id uuid [pk]
+  thread_id uuid [not null, ref: > ai_workspace_threads.id]
+  reply_to_message_id uuid [ref: > ai_workspace_messages.id]
+  author_role varchar(12) [not null, note: 'USER or ASSISTANT']
+  scope varchar(16) [not null, note: 'SECTION or LOCAL_FILE']
+  section_code varchar(80)
+  content_ciphertext text
+  processing_status varchar(16) [not null, note: 'QUEUED, PROCESSING, COMPLETED or FAILED']
+  safe_error_code varchar(80)
+  created_at timestamptz [not null]
+
+  indexes {
+    (thread_id, created_at, id) [name: 'idx_ai_workspace_message_thread']
+  }
+}
+
+Table ai_workspace_sources {
+  id uuid [pk]
+  thread_id uuid [not null, ref: > ai_workspace_threads.id]
+  message_id uuid [ref: > ai_workspace_messages.id, note: 'Message that introduced the source, if available']
+  file_id uuid [not null, ref: > files.id]
+  extraction_id uuid [ref: > file_extractions.id]
+  indexing_status varchar(16) [not null, default: 'PENDING', note: 'PENDING, INDEXING, READY, FAILED or STALE']
+  indexed_at timestamptz
+  indexing_error_code varchar(80)
+  created_at timestamptz [not null]
+
+  indexes {
+    (thread_id, file_id) [unique, name: 'uq_ai_workspace_source_file']
+  }
+}
+
+Table ai_workspace_source_chunks {
+  id uuid [pk]
+  source_id uuid [not null, ref: > ai_workspace_sources.id]
+  extraction_id uuid [not null, ref: > file_extractions.id]
+  chunk_index int [not null]
+  content_ciphertext text [not null]
+  locator_ciphertext text
+  search_vector tsvector [not null, note: 'Derived by the authorized indexing job. Protect as sensitive source data. PostgreSQL GIN index is defined by SQL migration.']
+  created_at timestamptz [not null]
+
+  indexes {
+    (source_id, extraction_id, chunk_index) [unique, name: 'uq_ai_workspace_chunk_revision']
+  }
+}
+
+Table ai_workspace_proposal_items {
+  id uuid [pk]
+  message_id uuid [not null, ref: > ai_workspace_messages.id]
+  section_progress_id uuid [not null, ref: > local_file_section_progress.id]
+  base_section_version int [not null]
+  target_path varchar(255) [not null]
+  schema_version varchar(80) [not null]
+  payload_ciphertext text [not null, note: 'Current and proposed values with eligible alternatives and conflicts']
+  status varchar(16) [not null, default: 'PENDING', note: 'PENDING, APPLIED or REJECTED']
+  created_at timestamptz [not null]
+
+  indexes {
+    (message_id, status) [name: 'idx_ai_workspace_proposal_message']
+  }
+}
+
+Table ai_workspace_proposal_sources {
+  id uuid [pk]
+  proposal_item_id uuid [not null, ref: > ai_workspace_proposal_items.id]
+  source_id uuid [not null, ref: > ai_workspace_sources.id]
+  locator_ciphertext text [note: 'Page, sheet, row or other reference when available']
+
+  indexes {
+    (proposal_item_id, source_id) [unique, name: 'uq_ai_workspace_proposal_source']
+  }
+}
+
+Table ai_workspace_applied_changes {
+  id uuid [pk]
+  proposal_item_id uuid [unique, ref: > ai_workspace_proposal_items.id, note: 'May be detached when private history expires']
+  section_progress_id uuid [not null, ref: > local_file_section_progress.id]
+  target_path varchar(255) [not null]
+  resulting_section_version int [not null]
+  source_attribution_ciphertext text [note: 'Only sources supporting the applied value; nullable for user-edited values without verified source or after retention cleanup']
+  applied_by_user_id uuid [not null, ref: > users.id]
+  applied_at timestamptz [not null]
+
+  indexes {
+    (section_progress_id, resulting_section_version) [name: 'idx_ai_workspace_applied_version']
   }
 }
 
