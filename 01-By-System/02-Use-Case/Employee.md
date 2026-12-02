@@ -121,3 +121,12 @@ Ketentuan UK-03 tentang dokumen **yang ditugaskan** tetap berlaku. Selain itu, K
 | **UK-05** | Melihat dokumen dan History Versi yang dapat diakses | Karyawan membuka riwayat dokumen buatannya atau yang ditugaskan, serta membandingkan dua versi dari dokumen yang sama secara baca saja. |
 
 User Induk tidak dapat menugaskan dokumen buatan Karyawan kepada Karyawan lain. Hanya pembuat yang mengubah pilihan berbagi selama membership aktif. Jika membership pembuat dicabut, sistem menyerahkan akses dokumen kepada User Induk dan mencatat waktu, aktor, dan alasan pada audit; akun pribadi pembuat tetap ada. Administrator platform tidak memperoleh akses isi dokumen.
+
+## UK-AI-01 Menggunakan TP Docs AI
+
+1. Karyawan aktif dengan hak ubah membuka panel pada draft yang berhak diubah.
+2. Pengguna memilih konteks, bertanya, merespons pertanyaan AI, atau melampirkan sumber. Percakapan pribadi dapat dilanjutkan saat pindah bagian.
+3. Sistem menampilkan autofill langsung pada field kosong atau baris baru dengan status belum tersimpan. Pengguna meninjau sumber, menyesuaikan atau menolak hasil, dan mengonfirmasi penggantian data yang sudah terisi.
+4. Pengguna menyimpan pilihan yang ditinjau. Jika versi berubah, tinjau ulang berdasarkan data terbaru. Jika AI gagal, lanjutkan pengisian manual. Bagian 11 menggunakan hasil validasi resmi sebelum pengguna memulai generate.
+
+Acuan: [FR-AI-01 sampai FR-AI-16](../01-Requirements/Functional-Requirements.md#kebutuhan-workspace-ai-version-b).

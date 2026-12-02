@@ -79,4 +79,10 @@ Dokumen ini memuat kebutuhan nonfungsional, target layanan, keamanan, retensi, d
 - Fitur utama dapat digunakan pada desktop dan tablet, sedangkan penyusunan kompleks dioptimalkan untuk desktop.
 - Form memiliki label, pesan validasi, dukungan navigasi keyboard, dan kontras yang memadai.
 
+## Kendali workspace AI Version B
+
+Akses memakai tenant, hak ubah Local File, pemilik thread, dan hak akses tiap sumber. Periksa kembali sebelum memproses, mengembalikan hasil, dan menerapkan perubahan. Cegah kebocoran isi chat, lampiran, ekstraksi, dan usulan melalui log, telemetry, atau respons editor bersama. Pengisian manual tetap tersedia saat AI gagal. Panel mendukung keyboard dan status proses yang dapat dibaca. Lihat [arsitektur Version B](../05-Architecture/AI-Processing-Architecture.md#arsitektur-workspace-ai-version-b).
+
 ---
+
+Untuk RAG, worker mengambil field tersimpan terbaru dan potongan terindeks yang diizinkan. Terapkan batas konteks dan kuota API per akun serta anggaran per organisasi. Saat kuota habis atau provider gagal, tampilkan status dan pertahankan edit manual. Pengiriman data pelanggan menunggu persetujuan kebijakan privasi, lokasi pemrosesan dan retensi provider.

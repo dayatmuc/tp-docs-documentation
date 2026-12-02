@@ -294,3 +294,9 @@ Varian ini menambahkan layanan Konsultan manusia pada seluruh kemampuan inti TP 
 ### Batas Layanan
 
 Konsultan tidak dapat melihat request yang belum dibayar, harga atau detail pembayaran, anggota organisasi, maupun dokumen di luar assignment. Layanan tidak mencakup representasi hukum, pemeriksaan, keberatan, banding, sengketa pajak, atau jaminan kepatuhan.
+
+## Workspace Local File dengan TP Docs AI
+
+**Version A** adalah editor saat ini dengan pengisian manual dan fitur AI khusus, termasuk diagram proses bisnis. **Version B** menambahkan percakapan dua arah serta usulan autofill lintas bagian pada editor yang sama untuk evaluasi manajemen. User Induk dan Karyawan dengan hak ubah dapat memakai panel. Riwayat chat, lampiran chat, dan saran yang belum diterapkan bersifat pribadi per pengguna dan Local File. Version B memakai RAG dengan API eksternal. Field baru yang disimpan serta lampiran yang telah divalidasi dan diindeks tersedia untuk jawaban berikutnya sesuai izin. Autofill langsung tampil di form sebagai perubahan belum tersimpan. Pengguna meninjau dan menyimpan setelah validasi. Panel tersedia di editor pelanggan. Review Konsultan melalui komentar dan Penyusunan Penuh tetap mengikuti alur working copy, persetujuan, dan promotion.
+
+Acuan penerimaan: [FR-AI-01 sampai FR-AI-16](./Functional-Requirements.md#kebutuhan-workspace-ai-version-b) dan [alur Version B](../03-Business-Flow/04-AI-Content-Generation.md#alur-workspace-ai-version-b).

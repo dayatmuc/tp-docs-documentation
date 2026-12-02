@@ -261,3 +261,9 @@ Sistem dapat diterima apabila:
 | Reviewer Tim TP | M Nur Kusumo Ferby Prihartoro | Belum Direview  |
 | Reviewer Tim IT | Mohamad Budhi Kurniawan       | Belum Direview  |
 | Approver        | [Nama Approver]               | Belum Disetujui |
+
+## Workspace Local File dengan TP Docs AI
+
+**Version A** adalah editor saat ini dengan pengisian manual dan fitur AI khusus, termasuk diagram proses bisnis. **Version B** menambahkan percakapan dua arah serta usulan autofill lintas bagian pada editor yang sama untuk evaluasi manajemen. User Induk dan Karyawan dengan hak ubah dapat memakai panel. Riwayat chat, lampiran chat, dan saran yang belum diterapkan bersifat pribadi per pengguna dan Local File. Version B memakai RAG dengan API eksternal. Field baru yang disimpan serta lampiran yang telah divalidasi dan diindeks tersedia untuk jawaban berikutnya sesuai izin. Autofill langsung tampil di form sebagai perubahan belum tersimpan. Pengguna meninjau dan menyimpan setelah validasi.
+
+Acuan penerimaan: [FR-AI-01 sampai FR-AI-16](./Functional-Requirements.md#kebutuhan-workspace-ai-version-b) dan [alur Version B](../03-Business-Flow/04-AI-Content-Generation.md#alur-workspace-ai-version-b).

@@ -139,3 +139,9 @@ Dokumen ini memuat kebutuhan nonfungsional, target layanan, keamanan, retensi, d
 - Perubahan katalog tidak mengubah snapshot order.
 - Concurrent edit pada thread atau working copy menghasilkan version conflict, bukan silent overwrite.
 - Highlight dapat ditemukan kembali pada document version asal.
+
+## Kendali workspace AI Version B
+
+Akses memakai tenant, hak ubah Local File, pemilik thread, dan hak akses tiap sumber. Periksa kembali sebelum memproses, mengembalikan hasil, dan menerapkan perubahan. Cegah kebocoran isi chat, lampiran, ekstraksi, dan usulan melalui log, telemetry, atau respons editor bersama. Pengisian manual tetap tersedia saat AI gagal. Panel mendukung keyboard dan status proses yang dapat dibaca. Lihat [arsitektur Version B](../05-Architecture/AI-Processing-Architecture.md#arsitektur-workspace-ai-version-b).
+
+Untuk RAG, worker mengambil field tersimpan terbaru dan potongan terindeks yang diizinkan. Terapkan batas konteks dan kuota API per akun serta anggaran per organisasi. Saat kuota habis atau provider gagal, tampilkan status dan pertahankan edit manual. Pengiriman data pelanggan menunggu persetujuan kebijakan privasi, lokasi pemrosesan dan retensi provider.

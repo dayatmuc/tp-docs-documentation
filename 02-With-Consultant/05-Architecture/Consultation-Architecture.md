@@ -532,3 +532,7 @@ Tidak diperlukan microservice Konsultan pada MVP. Pemisahan baru dipertimbangkan
 - [Consultation Service Flow](../03-Business-Flow/08-Consultation-Service.md)
 - [Consultant Workflow](../03-Business-Flow/09-Consultant-Workflow.md)
 - [ERD](../04-Database/ERD.dbml)
+
+## Batas akses TP Docs AI
+
+Konsultan tidak mendapat panel atau API workspace AI Version B pada Review maupun working copy Penyusunan Penuh. Chat, lampiran privat, dan usulan yang belum diterapkan tidak ikut ke snapshot review, working copy, delivery, atau promotion. Nilai form yang telah diterapkan mengikuti akses dan alur versi konsultasi yang berlaku.

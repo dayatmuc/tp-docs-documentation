@@ -384,3 +384,7 @@ Pengelolaan Local File inti telah dijelaskan lengkap pada bagian sebelumnya. Eks
 - User Induk dapat menerima, meminta revisi, atau menolak delivery.
 - Promotion dilakukan transactionally dan menghasilkan Local File/document version baru.
 - Karyawan yang mengajukan Penyusunan Penuh dan masih ditugaskan dengan hak ubah dapat meninjau delivery serta menyetujui hasil. Jika haknya dicabut, User Induk dapat mengambil alih keputusan dengan audit; Konsultan tidak mengubah Local File utama secara langsung.
+
+## Editor dengan panel TP Docs AI
+
+Version B membuka form langsung. Bagian 01–10 tetap dapat dibuka bebas. AI memakai field tersimpan terbaru dan lampiran terindeks yang diizinkan. Autofill langsung terlihat pada form sebagai perubahan belum tersimpan. Kelengkapan dihitung setelah penyimpanan tervalidasi. Pada bagian 11, AI dapat menjelaskan hasil validasi resmi dan pengguna memulai generate sesuai aturan yang berlaku. Lihat [alur Version B](./04-AI-Content-Generation.md#alur-workspace-ai-version-b).

@@ -565,6 +565,15 @@ Hubungan pada matriks merupakan referensi proses lintas aktor, bukan relasi UML 
 - Free/Trial hanya menyediakan 1 User Induk dan tidak dapat menggunakan multi-pengguna.
 - Pengelolaan anggota hanya tersedia pada Professional dan Enterprise/Custom sesuai kuota kursi.
 
+## UI-AI-01 Menggunakan TP Docs AI
+
+1. User Induk dengan hak ubah membuka panel pada draft yang berhak diubah.
+2. Pengguna memilih konteks, bertanya, merespons pertanyaan AI, atau melampirkan sumber. Percakapan pribadi dapat dilanjutkan saat pindah bagian.
+3. Sistem menampilkan autofill langsung pada field kosong atau baris baru dengan status belum tersimpan. Pengguna meninjau sumber, menyesuaikan atau menolak hasil, dan mengonfirmasi penggantian data yang sudah terisi.
+4. Pengguna menyimpan pilihan yang ditinjau. Jika versi berubah, tinjau ulang berdasarkan data terbaru. Jika AI gagal, lanjutkan pengisian manual. Bagian 11 menggunakan hasil validasi resmi sebelum pengguna memulai generate.
+
+Acuan: [FR-AI-01 sampai FR-AI-16](../01-Requirements/Functional-Requirements.md#kebutuhan-workspace-ai-version-b).
+
 ---
 
 

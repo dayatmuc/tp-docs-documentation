@@ -62,3 +62,26 @@ Kebutuhan inti TP Docs telah dijelaskan pada bagian sebelumnya. Tabel berikut me
 - Delivery gagal jika belum ada comment/draft yang dipublikasikan.
 - Resubmission gagal jika revisi order habis.
 - Akses Konsultan berakhir setelah completion, revoke, atau reassignment.
+
+## Kebutuhan workspace AI Version B
+
+| ID | Kebutuhan | Use case |
+| --- | --- | --- |
+| FR-AI-01 | Panel mengambil field tersimpan terbaru dan sumber terindeks sesuai izin, untuk bagian aktif atau seluruh draft. | UI-AI-01, UK-AI-01 |
+| FR-AI-02 | Composer mendukung satu atau beberapa PDF, DOCX, XLSX, CSV, dan gambar yang didukung sebagai cakupan usulan. | UI-AI-01, UK-AI-01 |
+| FR-AI-03 | Ekstraksi menjaga referensi ke dokumen asal. | UI-AI-01, UK-AI-01 |
+| FR-AI-04 | Pemetaan memakai field yang dapat diedit dalam skema Local File. | UI-AI-01, UK-AI-01 |
+| FR-AI-05 | Satu permintaan dapat mengusulkan autofill untuk beberapa bagian. | UI-AI-01, UK-AI-01 |
+| FR-AI-06 | Usulan mencakup nilai tunggal, narasi, data keuangan, baris tabel, dan entitas berulang. | UI-AI-01, UK-AI-01 |
+| FR-AI-07 | Autofill mengisi field kosong atau baris baru di form sebagai perubahan belum tersimpan. Pengguna dapat menyesuaikan atau menolak isian, lalu menyimpan perubahan yang dipilih. | UI-AI-01, UK-AI-01 |
+| FR-AI-08 | Pengguna dapat bertanya, memberi instruksi atau menambah informasi. AI dapat menjawab atau bertanya balik. | UI-AI-01, UK-AI-01 |
+| FR-AI-09 | AI menunjukkan data yang kosong atau butuh konfirmasi berdasarkan kondisi draft. | UI-AI-01, UK-AI-01 |
+| FR-AI-10 | Tampilkan konflik antarsumber, perbedaan dengan form, dan perubahan terbaru. Penggantian nilai terisi memerlukan konfirmasi. | UI-AI-01, UK-AI-01 |
+| FR-AI-11 | Tab Sumber menampilkan dokumen, status pemrosesan, dan usulan terkait. | UI-AI-01, UK-AI-01 |
+| FR-AI-12 | Tampilkan nama sumber serta halaman, sheet, atau baris bila tersedia dan diizinkan. | UI-AI-01, UK-AI-01 |
+| FR-AI-13 | Seluruh field yang dapat diedit tetap mendukung pengisian manual, termasuk setelah autofill. | UI-AI-01, UK-AI-01 |
+| FR-AI-14 | Riwayat pribadi tetap tersedia saat pindah bagian atau membuka kembali panel. | UI-AI-01, UK-AI-01 |
+| FR-AI-15 | Kegagalan upload, parsing, ekstraksi, pemetaan atau AI tidak menghambat edit manual. | UI-AI-01, UK-AI-01 |
+| FR-AI-16 | Bagian 11 menjelaskan kekurangan dari validasi resmi. Pengguna memulai generate sendiri melalui alur yang berlaku. | UI-AI-01, UK-AI-01 |
+
+Aktor: [UI-AI-01](../02-Use-Case/Organization-Owner.md#ui-ai-01-menggunakan-tp-docs-ai) dan [UK-AI-01](../02-Use-Case/Employee.md#uk-ai-01-menggunakan-tp-docs-ai).

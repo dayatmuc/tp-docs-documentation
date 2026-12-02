@@ -134,3 +134,12 @@ flowchart TB
 Karyawan tidak dapat melihat seluruh billing konsultasi organisasi, mengubah katalog, atau menerima quotation atas nama organisasi lain. Karyawan pemohon dapat menyetujui hasil Penyusunan Penuh jika masih memiliki hak ubah pada Local File tersebut. Jika aksesnya dicabut, keputusan dapat diambil alih User Induk dan dicatat dalam audit; Karyawan dan Konsultan tidak menjalankan promotion secara langsung.
 
 Karyawan dapat membuka History Versi pada Local File buatannya atau yang ditugaskan dan membandingkan dua versi hasil generate dari dokumen tersebut secara baca saja. Karyawan tanpa penugasan tidak dapat melihat dokumen buatan User Induk.
+
+## UK-AI-01 Menggunakan TP Docs AI
+
+1. Karyawan aktif dengan hak ubah membuka panel pada draft yang berhak diubah.
+2. Pengguna memilih konteks, bertanya, merespons pertanyaan AI, atau melampirkan sumber. Percakapan pribadi dapat dilanjutkan saat pindah bagian.
+3. Sistem menampilkan autofill langsung pada field kosong atau baris baru dengan status belum tersimpan. Pengguna meninjau sumber, menyesuaikan atau menolak hasil, dan mengonfirmasi penggantian data yang sudah terisi.
+4. Pengguna menyimpan pilihan yang ditinjau. Jika versi berubah, tinjau ulang berdasarkan data terbaru. Jika AI gagal, lanjutkan pengisian manual. Bagian 11 menggunakan hasil validasi resmi sebelum pengguna memulai generate.
+
+Acuan: [FR-AI-01 sampai FR-AI-16](../01-Requirements/Functional-Requirements.md#kebutuhan-workspace-ai-version-b).
