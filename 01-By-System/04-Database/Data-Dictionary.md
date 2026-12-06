@@ -6,6 +6,8 @@ Dokumen ini menjelaskan model data PostgreSQL TP Docs berdasarkan PRD, use case 
 
 TP Docs merupakan SaaS multi-tenant. `organization_id` merupakan batas tenant utama dan wajib berasal dari konteks autentikasi backend, bukan dipercaya dari request frontend.
 
+> **Status implementasi (revisi 6 Desember 2026).** Kamus data ini menjelaskan model **yang dituju**, bukan skema yang sudah dimigrasi. Baseline kode saat ini adalah Prisma **MySQL** (`apps/api/prisma/schema.prisma`, migration `20261203000000_init_mysql`) dengan User, Organization, Membership, File, dan AuditLog dasar; dokumen ini memakai PostgreSQL. Selisih ini tetap terbuka dan **tidak** diselesaikan oleh pekerjaan autentikasi. Tabel onboarding dan ruang kerja pribadi pada §3.3 dan §4.1 berstatus **diusulkan/ditunda**; milestone saat ini hanya UI di atas mock adapter.
+
 ## 2. Konvensi Umum
 
 | Ketentuan | Keputusan |
@@ -34,7 +36,7 @@ Identitas akun pribadi User Induk, Karyawan, dan Administrator.
 | `email` | Email login unik dan telah dinormalisasi |
 | `full_name`, `phone` | Informasi pribadi |
 | `status` | `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`, atau `DEACTIVATED` |
-| `email_verified_at` | Waktu verifikasi email |
+| `email_verified_at` | Waktu verifikasi email. Sejak V2 boleh `NULL` setelah registrasi publik selesai; diisi saat tautan verifikasi dikonsumsi, termasuk verifikasi terlambat. Untuk Karyawan baru dapat diisi dari bukti undangan valid yang terikat email. *(Revisi pertama: akun reguler hanya dibuat setelah email terverifikasi; superseded oleh AUTH-V2-1.)* |
 | `locale`, `timezone` | Preferensi penyajian |
 | `deleted_at` | Soft delete akun |
 
@@ -46,18 +48,40 @@ Identitas akun pribadi User Induk, Karyawan, dan Administrator.
 | `platform_user_roles` | Penetapan role internal `ADMINISTRATOR`, pemberi akses, dan pencabutan | Banyak-ke-satu ke `users`; terpisah dari membership perusahaan |
 | `mfa_methods` | Metode MFA terenkripsi, verifikasi, dan pencabutan | Banyak-ke-satu ke `users` |
 | `user_sessions` | Refresh token hash, perangkat tersamar, expiry, dan revoke | Banyak-ke-satu ke `users` |
-| `auth_tokens` | Token hash verifikasi email dan reset password | Banyak-ke-satu ke `users` |
+| `auth_tokens` | Token hash verifikasi email dan reset password; masa berlaku kontrak 30 menit, sekali pakai | Banyak-ke-satu ke `users`; token verifikasi registrasi kelak terikat pada `registration_sessions` |
 
 Password, token asli, kode MFA, dan secret mentah tidak boleh ditulis pada log.
 
 Role Administrator tidak disimpan pada `memberships`. Administrator merupakan role platform internal dan tidak otomatis menjadi anggota organisasi pelanggan atau memperoleh akses ke Local File.
+
+`mfa_methods` dipertahankan: MFA Administrator tetap wajib, sedangkan MFA pengguna reguler ditunda ke roadmap (AUTH-K3).
+
+### 3.3 Onboarding progresif (diusulkan/ditunda)
+
+| Tabel | Fungsi | Constraint utama |
+| --- | --- | --- |
+| `registration_sessions` | Sesi registrasi terbatas: mode `PUBLIC`/`INVITATION`, state `EMAIL_PENDING` → `PROFILE_READY` → `COMPLETED` (atau `EXPIRED`) dengan `EMAIL_VERIFIED` bukan lagi prasyarat profil (V2), email ternormalisasi, generasi verifikasi, `email_verified_at` draft yang independen dari state, undangan terikat, draft nonrahasia (nama, jenis ruang kerja, nama perusahaan), user hasil, versi, dan expiry | `session_token_hash` unik; perubahan email menaikkan `verification_generation`; email undangan tidak dapat diubah; password tidak pernah disimpan sebagai draft |
+| `policy_consents` | Bukti persetujuan Ketentuan Layanan dan Kebijakan Privasi per versi dan waktu | Satu baris per persetujuan; versi dokumen belum tersedia |
+
+Langkah kontrak frontend V2 (`RegistrationStep`) `email`, `profile`, `workspace`, `success` (invitee: `profile`, `success`) dipetakan ke state di atas oleh backend kelak. Langkah `verification` revisi pertama superseded; status verifikasi email terpisah dari langkah, dan `verificationRequired` bukan gerbang universal registrasi atau login. Pembatalan bukti saat email diubah, masa berlaku token, dan perlindungan replay tetap persyaratan keamanan backend. Konstanta kontrak: password minimal 12 karakter, tautan verifikasi dan reset 30 menit, cooldown kirim ulang 60 detik, undangan 7 hari.
+
+### 3.4 Akun, konteks, membership, dan role platform
+
+| Konsep | Sumber | Keterangan |
+| --- | --- | --- |
+| Akun | `users` | Identitas pribadi; satu email satu akun |
+| Role platform | `platform_user_roles` | Hanya `ADMINISTRATOR`; terpisah dari membership |
+| Membership | `memberships` | `OWNER` atau `EMPLOYEE` dalam satu organisasi |
+| Konteks aktif | Diturunkan server | `organization` (dari membership aktif), `personal` (dari `personal_workspaces`), atau `none` (misalnya akun undangan sebelum menerima). Kontrak frontend: `AuthContext` di `packages/contracts/src/auth.ts` |
+
+Konteks pribadi tidak membuat organisasi atau membership dan tidak memakai peran `OWNER`/`EMPLOYEE`. Konteks tidak pernah dipercaya dari klien.
 
 ## 4. Organization dan Membership
 
 | Tabel | Fungsi | Constraint utama |
 | --- | --- | --- |
 | `organizations` | Tenant perusahaan pemilik langganan dan Local File | `slug` unik |
-| `organization_profiles` | NPWP terenkripsi, bidang usaha, alamat, telepon, negara, dan lokasi data | Satu-ke-satu dengan organisasi |
+| `organization_profiles` | NPWP terenkripsi, bidang usaha, alamat, telepon, negara, dan lokasi data. NPWP, alamat, dan telepon **tidak diisi saat registrasi** dan dilengkapi kemudian (CR-AUTH-01) | Satu-ke-satu dengan organisasi; kolom tersebut nullable |
 | `memberships` | Hubungan akun dengan organisasi sebagai `OWNER` atau `EMPLOYEE` | Unik per `organization_id + user_id` |
 | `invitations` | Undangan email, token hash, status, expiry, dan pengirim | Token unik; status mengikuti business flow |
 | `document_assignments` | Penugasan Local File kepada membership Karyawan | Unik per dokumen dan membership |
@@ -70,6 +94,15 @@ Aturan yang perlu ditegakkan melalui service dan transaction:
 - Membership dan assignment harus mempunyai `organization_id` yang sama dengan Local File.
 - Undangan hanya dapat diterima akun dengan email tujuan.
 - Penghapusan Karyawan mencabut membership, assignment, dan session organisasi tanpa menghapus histori dokumen.
+- Registrasi perusahaan membuat `organizations.legal_name` dari nama perusahaan dan satu membership `OWNER` dalam satu transaksi; penerimaan undangan tidak membuat organisasi atau ruang kerja.
+
+### 4.1 Ruang kerja pribadi (diusulkan/ditunda)
+
+| Tabel | Fungsi | Constraint utama |
+| --- | --- | --- |
+| `personal_workspaces` | Ruang kerja pribadi minimal milik satu user (AUTH-K2). Sejak V2 tujuan pengguna individu adalah `/dashboard`; tidak ada data atau endpoint status akses pribadi | `owner_user_id` unik; tanpa `organization_id`; tanpa membership, langganan, kuota, atau dokumen |
+
+Pemetaan migrasi kelak: tabel bersifat aditif; akun lama tidak dibuatkan ruang kerja pribadi secara otomatis; status verifikasi hanya di-backfill dari bukti tepercaya; data organisasi, membership, dan audit lama tidak diubah. Dokumen dan penagihan pribadi memerlukan model tenant ruang kerja terpisah dan bukan bagian dari migrasi ini.
 
 ## 5. Subscription, Quota, dan Billing
 
@@ -386,6 +419,11 @@ Tidak setiap kotak pada business flow harus menjadi tabel. Aktivitas berikut mer
 | Retensi billing dan audit legal | Pending legal validation |
 | Formula upgrade, prorata, dan refund | Pending business validation |
 | Mata uang selain IDR | Pending payment-provider validation |
+| Selisih engine: dokumen PostgreSQL vs kode Prisma MySQL | Terbuka; tidak diubah oleh pekerjaan autentikasi |
+| Skema `registration_sessions`, `policy_consents`, `personal_workspaces` | Diusulkan; ditunda ke follow-up backend |
+| Kebijakan sesi dan entitlement untuk akun reguler yang belum terverifikasi (V2) | Ditunda ke follow-up backend; pengingat verifikasi dalam aplikasi juga ditunda |
+| URL dan versi Ketentuan Layanan / Kebijakan Privasi | Menunggu input legal |
+| Model tenant untuk dokumen dan penagihan pribadi | Cakupan masa depan terpisah |
 
 ## Data workspace AI Version B
 

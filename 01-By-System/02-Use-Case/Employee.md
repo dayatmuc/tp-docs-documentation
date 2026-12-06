@@ -2,7 +2,9 @@
 
 ## 1. Definisi Aktor Karyawan
 
-**Karyawan** adalah pengguna tambahan yang menerima link undangan dari User Induk dan menggunakan akun pribadi untuk bergabung ke perusahaan. Jika belum memiliki akun, calon Karyawan melakukan registrasi dan verifikasi email terlebih dahulu melalui alur undangan. Karyawan memperoleh fitur sesuai langganan perusahaan.
+**Karyawan** adalah pengguna tambahan yang menerima link undangan dari User Induk dan menggunakan akun pribadi untuk bergabung ke perusahaan. Jika belum memiliki akun, undangan valid yang terikat email menjadi bukti alamat (V2), sehingga calon Karyawan langsung melengkapi profil, kata sandi, dan persetujuan melalui alur undangan. Karyawan tidak memilih atau membuat ruang kerja perusahaan maupun pribadi dan tidak memilih peran. Karyawan memperoleh fitur sesuai langganan perusahaan.
+
+> **Revisi 6 Desember 2026 (AUTH-K3, AUTH-K4), diperbarui V2 (AUTH-V2-2).** Kapabilitas undangan yang valid dan terikat email menjadi bukti alamat; akun baru langsung mengisi profil tanpa langkah verifikasi terpisah (urutan revisi pertama “verifikasi lalu profil” superseded, lihat [01-Authentication §7.4](../03-Business-Flow/01-Authentication.md#74-kebijakan-yang-digantikan-v2-6-desember-2026)). UK-01 memakai onboarding progresif tanpa pemeriksaan keberadaan akun: penerima memilih sendiri **Buat akun** atau **Masuk**. MFA opsional Karyawan ditunda. Milestone saat ini adalah UI di atas mock adapter; validasi token, kursi, paket, dan pembuatan membership tetap merupakan persyaratan backend. Rincian alur: [01-Authentication §3](../03-Business-Flow/01-Authentication.md#3-flow-autentikasi-karyawan); layar: [08-Auth-Screen-Inventory](../03-Business-Flow/08-Auth-Screen-Inventory.md).
 
 ## 2. Daftar Use Case — Karyawan
 
@@ -25,14 +27,16 @@ flowchart TB
     A --> UIK05(["UK-05<br/>Melihat Dokumen dan History Versi yang Dapat Diakses"])
 
     OPEN["UK-01.1<br/>Membuka Link Undangan"]
-    CHECK["UK-01.2<br/>Memeriksa Kepemilikan Akun"]
-    REGISTER["UK-01.2.E1<br/>Registrasi & Verifikasi Akun Baru"]
+    CHECK["UK-01.2<br/>Memilih Buat akun atau Masuk"]
+    REGISTER["UK-01.2.E1<br/>Profil Akun Baru<br/>undangan valid = bukti alamat"]
     LOGIN["UK-01.3<br/>Login atau Melanjutkan dengan Akun"]
     VALIDATE["UK-01.4<br/>Memvalidasi Email Undangan"]
     ACCEPT["UK-01.5<br/>Menyetujui Bergabung"]
     ACTIVATE["UK-01.6<br/>Mengaktifkan Akses Langganan"]
     REJECT["UK-01.E1<br/>Menolak Undangan"]
     INVALID["UK-01.E2<br/>Undangan Tidak Valid / Kedaluwarsa"]
+    MISMATCH["UK-01.E3<br/>Email Akun Tidak Sesuai — Ganti akun"]
+    CONFLICT_SEAT["UK-01.E4<br/>Kursi Penuh, Paket Tidak Aktif, atau Organisasi Lain"]
 
     UIK01 -. "&lt;&lt;include&gt;&gt;" .-> OPEN
     UIK01 -. "&lt;&lt;include&gt;&gt;" .-> CHECK
@@ -43,6 +47,8 @@ flowchart TB
     UIK01 -. "&lt;&lt;include&gt;&gt;" .-> ACTIVATE
     UIK01 -. "&lt;&lt;extend&gt;&gt;" .-> REJECT
     UIK01 -. "&lt;&lt;extend&gt;&gt;" .-> INVALID
+    VALIDATE -. "&lt;&lt;extend&gt;&gt;" .-> MISMATCH
+    ACCEPT -. "&lt;&lt;extend&gt;&gt;" .-> CONFLICT_SEAT
     ACTIVATE ~~~ REJECT
     ACTIVATE ~~~ INVALID
 
@@ -78,16 +84,18 @@ flowchart TB
 
 | ID         | Tingkat / Induk           | Use Case                                   | Deskripsi / Aktivitas                                                                                  | Include (`<<include>>`) | Extend (`<<extend>>`) |
 | ---------- | ------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ | ----------------------- | --------------------- |
-| **UK-01**  | **`[AKTOR DIRECT]`**      | **Menerima Undangan Langganan Perusahaan** | [Aktivitas menerima akses paket perusahaan melalui link undangan yang dikirim ke email calon Karyawan] | UK-01.1 s/d UK-01.6     | UK-01.E1, UK-01.E2    |
+| **UK-01**  | **`[AKTOR DIRECT]`**      | **Menerima Undangan Langganan Perusahaan** | [Aktivitas menerima akses paket perusahaan melalui link undangan yang dikirim ke email calon Karyawan] | UK-01.1 s/d UK-01.6     | UK-01.E1 s/d UK-01.E4 |
 | UK-01.1    | └── _sub dari UK-01_      | Membuka Link Undangan                      | [Aktivitas membuka tautan unik yang dikirim User Induk melalui sistem]                                 | [-]                     | [-]                   |
-| UK-01.2    | └── _sub dari UK-01_      | Memeriksa Kepemilikan Akun                 | [Aktivitas sistem memeriksa apakah email tujuan sudah memiliki akun]                                   | [-]                     | UK-01.2.E1            |
-| UK-01.2.E1 | └── _extend dari UK-01.2_ | Registrasi dan Verifikasi Akun Baru        | [Aktivitas calon Karyawan membuat akun dan memverifikasi email jika belum terdaftar]                   | [-]                     | [-]                   |
-| UK-01.3    | └── _sub dari UK-01_      | Login atau Melanjutkan dengan Akun         | [Aktivitas autentikasi akun tanpa kehilangan konteks link undangan]                                    | [-]                     | [-]                   |
+| UK-01.2    | └── _sub dari UK-01_      | Memilih Buat akun atau Masuk               | [Penerima memilih sendiri; sistem tidak menampilkan apakah email tujuan sudah memiliki akun (sebelumnya: sistem memeriksa kepemilikan akun)] | [-]                     | UK-01.2.E1            |
+| UK-01.2.E1 | └── _extend dari UK-01.2_ | Profil Akun Baru (undangan sebagai bukti alamat) | [Undangan valid yang terikat email menjadi bukti alamat (V2); email terkunci; nama lengkap, kata sandi minimal 12, konfirmasi, dan persetujuan; tanpa langkah verifikasi terpisah, tanpa pilihan ruang kerja atau peran. Sebelumnya: verifikasi email tujuan lalu profil (superseded)] | [-]                     | [-]                   |
+| UK-01.3    | └── _sub dari UK-01_      | Login atau Melanjutkan dengan Akun         | [Login dua langkah email lalu kata sandi tanpa kehilangan konteks link undangan]                       | [-]                     | [-]                   |
 | UK-01.4    | └── _sub dari UK-01_      | Memvalidasi Email Undangan                 | [Aktivitas memastikan email akun sama dengan email tujuan undangan]                                    | [-]                     | [-]                   |
-| UK-01.5    | └── _sub dari UK-01_      | Menyetujui Bergabung                       | [Aktivitas menerima membership perusahaan]                                                             | [-]                     | [-]                   |
+| UK-01.5    | └── _sub dari UK-01_      | Menyetujui Bergabung                       | [Memilih “Terima undangan”; membership dengan izin yang ditetapkan pengundang, tanpa pemilih peran]   | [-]                     | UK-01.E4              |
 | UK-01.6    | └── _sub dari UK-01_      | Mengaktifkan Akses Langganan               | [Aktivitas memperoleh fitur sesuai paket dan sisa masa aktif perusahaan]                               | [-]                     | [-]                   |
 | UK-01.E1   | └── _extend dari UK-01_   | Menolak Undangan                           | [Aktivitas menolak bergabung ke perusahaan]                                                            | [-]                     | [-]                   |
 | UK-01.E2   | └── _extend dari UK-01_   | Undangan Tidak Valid atau Kedaluwarsa      | [Aktivitas menolak token salah, digunakan, dibatalkan, atau kedaluwarsa]                               | [-]                     | [-]                   |
+| UK-01.E3   | └── _extend dari UK-01.4_ | Email Akun Tidak Sesuai                    | [“Akun tidak sesuai dengan undangan.”; penerima memakai “Ganti akun”; tidak pernah bergabung diam-diam] | [-]                     | [-]                   |
+| UK-01.E4   | └── _extend dari UK-01.5_ | Konflik Kursi, Paket, atau Organisasi Lain | [Kursi penuh, paket organisasi tidak aktif, atau akun sudah tergabung organisasi lain; tanpa membership parsial] | [-]                     | [-]                   |
 | **UK-02**  | **`[AKTOR DIRECT]`**      | **Melihat Status Akses Langganan**         | [Aktivitas melihat sumber, masa berlaku akses, dan kuota dokumen agregat]                                | UK-02.1 s/d UK-02.5     | UK-02.E1              |
 | UK-02.1    | └── _sub dari UK-02_      | Melihat Perusahaan Induk                   | [Aktivitas menampilkan perusahaan tempat Karyawan menjadi anggota]                                     | [-]                     | [-]                   |
 | UK-02.2    | └── _sub dari UK-02_      | Melihat Paket yang Diwarisi                | [Aktivitas menampilkan paket perusahaan yang berlaku bagi Karyawan]                                    | [-]                     | [-]                   |

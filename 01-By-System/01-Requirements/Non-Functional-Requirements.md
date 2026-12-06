@@ -24,7 +24,7 @@ Dokumen ini memuat kebutuhan nonfungsional, target layanan, keamanan, retensi, d
 - Database PostgreSQL—termasuk metadata dan chunk file biner—serta backup dienkripsi saat tersimpan menggunakan AES-256 atau mekanisme setara dari penyedia cloud.
 - Kunci enkripsi disimpan terpisah dari data dan memiliki mekanisme rotasi.
 - Password disimpan menggunakan Argon2id, bcrypt, atau algoritma hashing adaptif yang setara dan tidak boleh disimpan dalam bentuk asli.
-- MFA wajib bagi User Induk dan Administrator serta bersifat opsional bagi Karyawan pada versi awal.
+- MFA wajib bagi Administrator (tidak berubah). MFA wajib User Induk dan MFA opsional Karyawan **ditunda** ke roadmap berdasarkan keputusan AUTH-K3 (6 Desember 2026); persyaratan ini dicatat untuk dijadwalkan ulang, bukan dihapus. Pengguna individu tidak memiliki MFA pada milestone ini.
 - Akses menerapkan prinsip least privilege dan role-based access control.
 - User Induk hanya dapat mengakses dokumen buatannya, dokumen Karyawan yang dibagikan kepadanya, atau dokumen yang diambil alih setelah membership pembuat dicabut; Karyawan hanya dapat mengakses dokumen buatannya atau yang penugasannya aktif. Angka kuota organisasi dapat ditampilkan secara agregat tanpa membocorkan metadata dokumen privat.
 - Administrator tidak otomatis dapat membaca isi dokumen perusahaan.
@@ -78,6 +78,22 @@ Dokumen ini memuat kebutuhan nonfungsional, target layanan, keamanan, retensi, d
 - Sistem mendukung dua versi terbaru Chrome, Edge, dan Firefox.
 - Fitur utama dapat digunakan pada desktop dan tablet, sedangkan penyusunan kompleks dioptimalkan untuk desktop.
 - Form memiliki label, pesan validasi, dukungan navigasi keyboard, dan kontras yang memadai.
+
+### 1.7 Autentikasi dan Onboarding (revisi 6 Desember 2026)
+
+Diperbarui oleh revisi V2 ([PRD §11.4](./PRD.md#114-revisi-v2-6-desember-2026)): verifikasi email tidak lagi menjadi gerbang registrasi atau login biasa. Pembatalan bukti verifikasi saat email diubah, masa berlaku token, dan perlindungan replay tetap menjadi persyaratan keamanan backend.
+
+Milestone saat ini adalah prototipe frontend dengan mock adapter. Persyaratan keamanan pada §1.2 (hashing, sesi 30 menit, rate limiting, penguncian sementara, audit, isolasi tenant) **tetap berlaku untuk produksi** dan belum diterapkan oleh prototipe.
+
+| ID | Kebutuhan | Kategori |
+| --- | --- | --- |
+| NFR-AUTH-01 | Langkah auth memindahkan fokus ke judul saat langkah berubah dan ke galat pertama saat submit gagal; status, galat, dan hitung mundur diumumkan melalui live region; progres langkah memakai `aria-current="step"`. | Current MVP |
+| NFR-AUTH-02 | Layar auth berfungsi pada lebar 320 px, tablet, desktop, dan zoom; email dan nama panjang terbungkus; pilihan ruang kerja dapat dioperasikan dengan keyboard; autocomplete password manager dan paste didukung. | Current MVP |
+| NFR-AUTH-03 | UI auth memakai komponen Atomic yang ada, token semantik Chocolate dari `apps/web/src/app/globals.css`, Geist Sans, dan ikon Lucide; tanpa warna hardcode, tema baru, atau duplikasi komponen. | Current MVP |
+| NFR-AUTH-04 | Pesan publik tidak membedakan email terdaftar atau tidak, baik dari isi, status, maupun waktu respons. Kata sandi dan token mentah tidak dipersistenkan di klien dan tidak masuk log atau telemetry. | Current MVP (klien) + Deferred (waktu respons dan log server) |
+| NFR-AUTH-05 | Sesi cookie HttpOnly/Secure/SameSite dengan perlindungan CSRF, timeout idle 30 menit, rotasi, dan pencabutan; rate limiting terdistribusi per email dan IP (login 5 kegagalan per 15 menit) dengan respons `429` generik. | Deferred |
+| NFR-AUTH-06 | Konteks pribadi terisolasi dari data organisasi; konteks pribadi tidak dapat membaca resource tenant organisasi dan tidak dipakai sebagai pengganti peran perusahaan. | New individual + Deferred (penegakan backend) |
+| NFR-AUTH-07 | Tata letak auth terbagi: panel merek kiri pada desktop (disembunyikan di bawah `md`) dan formulir kanan yang lega dengan ikon Lucide dekoratif (`aria-hidden`) di atas setiap judul. Struktur kode: folder route hanya berisi `page.tsx` metadata tipis, logika client di `features/auth/*-client.tsx`, organisme presentasi di `components/organisms/auth/`, serta satu pemilik untuk adapter, hook, skema, dan copy. Pilihan ruang kerja memakai kartu radio semantik, bukan dropdown `ChoiceSelect`. *(V2, AUTH-V2-4 dan AUTH-V2-5.)* | Current MVP |
 
 ## Kendali workspace AI Version B
 

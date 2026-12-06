@@ -50,36 +50,54 @@ flowchart LR
 
 #### 2.1.2 Registrasi, Login, dan Lupa Password
 
+> **Revisi 6 Desember 2026 (AUTH-K1, AUTH-K3, AUTH-K4), diperbarui V2 (AUTH-V2-1, AUTH-V2-4).** Registrasi kini bertahap: **email → profil dan persetujuan → ruang kerja perusahaan dengan nama perusahaan saja → selesai**. Verifikasi email (`UI-01.2`) berjalan melalui tautan yang dikirim di latar belakang dan **tidak memblokir** registrasi; kebijakan revisi pertama “verifikasi sebelum profil” superseded ([01-Authentication §7.4](../03-Business-Flow/01-Authentication.md#74-kebijakan-yang-digantikan-v2-6-desember-2026)). NPWP, alamat, dan telepon (`UI-01.1.5.2` s/d `UI-01.1.5.4`) **dipindahkan** ke pelengkapan profil organisasi setelah registrasi (CR-AUTH-01), bukan dihapus. MFA wajib User Induk ditunda. Milestone saat ini adalah UI di atas mock adapter; penegakan keamanan adalah follow-up backend. Rincian alur: [01-Authentication §2](../03-Business-Flow/01-Authentication.md); layar: [08-Auth-Screen-Inventory](../03-Business-Flow/08-Auth-Screen-Inventory.md).
+
 ```mermaid
 flowchart TB
     UI01(["UI-01<br/>Registrasi Perusahaan"])
-    UI011["UI-01.1<br/>Mengisi Data Registrasi"]
-    UI012["UI-01.2<br/>Memverifikasi Email"]
-    UI0111["Nama lengkap, email,<br/>password & konfirmasi password"]
-    UI0115["Data perusahaan:<br/>nama, NPWP, alamat & telepon"]
-    UI0121["Membuka Gmail"]
-    UI0122["Membuka Email Verifikasi"]
-    UI0123["Verifikasi Email Berhasil"]
+    UI011["UI-01.1<br/>Mengisi Data Registrasi Bertahap"]
+    UI0112["UI-01.1.2<br/>Input Email"]
+    UI012["UI-01.2<br/>Memverifikasi Email melalui Tautan<br/>latar belakang, tidak memblokir"]
+    UI0111["UI-01.1.1, UI-01.1.3, UI-01.1.4<br/>Nama lengkap, kata sandi & konfirmasi"]
+    UI0116["UI-01.1.6<br/>Menyetujui Ketentuan Layanan & Kebijakan Privasi"]
+    UI013["UI-01.3<br/>Memilih Untuk perusahaan"]
+    UI0115["UI-01.1.5.1<br/>Input Nama Perusahaan saja"]
+    UI014["UI-01.4<br/>Akun Anda siap!"]
+    UI012E1["UI-01.2.E1<br/>Tautan tidak valid, kedaluwarsa, atau terpakai"]
+    UI012E2["UI-01.2.E2<br/>Ubah email: tautan baru, bukti lama batal"]
+    UI01R["UI-01.1.5.2 s/d UI-01.1.5.4<br/>NPWP, alamat & telepon<br/>dipindahkan ke pelengkapan profil organisasi"]
 
     UI01 -. "&lt;&lt;include&gt;&gt;" .-> UI011
-    UI01 -. "&lt;&lt;include&gt;&gt;" .-> UI012
+    UI011 -. "&lt;&lt;include&gt;&gt;" .-> UI0112
+    UI01 -. "&lt;&lt;extend&gt;&gt;" .-> UI012
     UI011 -. "&lt;&lt;include&gt;&gt;" .-> UI0111
-    UI011 -. "&lt;&lt;include&gt;&gt;" .-> UI0115
-    UI012 -. "&lt;&lt;include&gt;&gt;" .-> UI0121
-    UI012 -. "&lt;&lt;include&gt;&gt;" .-> UI0122
-    UI012 -. "&lt;&lt;include&gt;&gt;" .-> UI0123
+    UI011 -. "&lt;&lt;include&gt;&gt;" .-> UI0116
+    UI01 -. "&lt;&lt;include&gt;&gt;" .-> UI013
+    UI013 -. "&lt;&lt;include&gt;&gt;" .-> UI0115
+    UI01 -. "&lt;&lt;include&gt;&gt;" .-> UI014
+    UI012 -. "&lt;&lt;extend&gt;&gt;" .-> UI012E1
+    UI012 -. "&lt;&lt;extend&gt;&gt;" .-> UI012E2
+    UI0115 ~~~ UI01R
 
     UI02(["UI-02<br/>Login Perusahaan"])
-    UI021["UI-02.1<br/>Memasukkan Email & Password"]
+    UI021["UI-02.1<br/>Memasukkan Email lalu Kata Sandi"]
     UI022["UI-02.2<br/>Login Berhasil"]
+    UI02E1["UI-02.E1<br/>Email atau kata sandi tidak sesuai"]
+    UI02E2["UI-02.E2<br/>Terlalu banyak percobaan"]
     UI02 -. "&lt;&lt;include&gt;&gt;" .-> UI021
     UI02 -. "&lt;&lt;include&gt;&gt;" .-> UI022
+    UI021 -. "&lt;&lt;extend&gt;&gt;" .-> UI02E1
+    UI021 -. "&lt;&lt;extend&gt;&gt;" .-> UI02E2
 
     UI03(["UI-03<br/>Lupa Password"])
     UI031["UI-03.1<br/>Input Email"]
-    UI032["UI-03.2<br/>Verifikasi Email"]
+    UI032["UI-03.2<br/>Membuka Tautan Pemulihan"]
+    UI033["UI-03.3<br/>Membuat Kata Sandi Baru"]
+    UI03E1["UI-03.E1<br/>Tautan tidak valid atau kedaluwarsa"]
     UI03 -. "&lt;&lt;include&gt;&gt;" .-> UI031
     UI031 -. "&lt;&lt;include&gt;&gt;" .-> UI032
+    UI032 -. "&lt;&lt;include&gt;&gt;" .-> UI033
+    UI032 -. "&lt;&lt;extend&gt;&gt;" .-> UI03E1
 ```
 
 #### 2.1.3 Mengisi Data Dokumen
@@ -286,27 +304,36 @@ flowchart TB
 
 | ID               | Tingkat / Induk                                                                                                              | Use Case                                          | Deskripsi / Aktivitas                                                                                                           | Include (`<<include>>`)                | Extend (`<<extend>>`)           |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------- |
-| **UI-01**        | **`[AKTOR DIRECT]`**                                                                                                         | **Melakukan Registrasi Perusahaan**               | [Aktivitas pendaftaran akun baru oleh perusahaan]                                                                               | UI-01.1, UI-01.2                       | [-]                             |
-| UI-01.1          | └── _sub dari UI-01_                                                                                                         | Mengisi Data Registrasi                           | [Aktivitas pengisian form data akun dan perusahaan]                                                                             | UI-01.1.1 s/d UI-01.1.5                | [-]                             |
-| UI-01.1.1        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_                                                                               | Input Nama Lengkap                                | [Aktivitas input nama lengkap penanggung jawab akun]                                                                            | [-]                                    | [-]                             |
-| UI-01.1.2        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_                                                                               | Input Email                                       | [Aktivitas input alamat email aktif perusahaan]                                                                                 | [-]                                    | [-]                             |
-| UI-01.1.3        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_                                                                               | Input Password                                    | [Aktivitas input kata sandi akun]                                                                                               | [-]                                    | [-]                             |
-| UI-01.1.4        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_                                                                               | Input Konfirmasi Password                         | [Aktivitas input ulang kata sandi untuk memastikan kesesuaian]                                                                  | [-]                                    | [-]                             |
-| UI-01.1.5        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_                                                                               | Mengisi Data Perusahaan                           | [Aktivitas pengisian identitas dan kontak perusahaan]                                                                           | UI-01.1.5.1 s/d UI-01.1.5.4            | [-]                             |
-| UI-01.1.5.1      | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1.5_                                                     | Input Nama Perusahaan                             | [Aktivitas input nama resmi perusahaan]                                                                                         | [-]                                    | [-]                             |
-| UI-01.1.5.2      | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1.5_                                                     | Input NPWP                                        | [Aktivitas input Nomor Pokok Wajib Pajak perusahaan]                                                                            | [-]                                    | [-]                             |
-| UI-01.1.5.3      | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1.5_                                                     | Input Alamat Perusahaan                           | [Aktivitas input alamat lengkap perusahaan]                                                                                     | [-]                                    | [-]                             |
-| UI-01.1.5.4      | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1.5_                                                     | Input Nomor Telepon                               | [Aktivitas input nomor telepon aktif perusahaan]                                                                                | [-]                                    | [-]                             |
-| UI-01.2          | └── _sub dari UI-01_                                                                                                         | Memverifikasi Email                               | [Aktivitas verifikasi alamat email akun perusahaan]                                                                             | UI-01.2.1 s/d UI-01.2.3                | [-]                             |
-| UI-01.2.1        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.2_                                                                               | Membuka Gmail                                     | [Aktivitas membuka Gmail menggunakan alamat email yang didaftarkan]                                                             | [-]                                    | [-]                             |
-| UI-01.2.2        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.2_                                                                               | Membuka Email Verifikasi                          | [Aktivitas membuka pesan dan menekan tautan verifikasi]                                                                         | [-]                                    | [-]                             |
-| UI-01.2.3        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.2_                                                                               | Verifikasi Email Berhasil                         | [Aktivitas sistem mengaktifkan akun perusahaan setelah email terverifikasi]                                                     | [-]                                    | [-]                             |
-| **UI-02**        | **`[AKTOR DIRECT]`**                                                                                                         | **Melakukan Login Perusahaan**                    | [Aktivitas autentikasi menggunakan akun perusahaan yang telah terverifikasi]                                                    | UI-02.1, UI-02.2                       | [-]                             |
-| UI-02.1          | └── _sub dari UI-02_                                                                                                         | Memasukkan Email dan Password                     | [Aktivitas input kredensial akun perusahaan]                                                                                    | [-]                                    | [-]                             |
-| UI-02.2          | └── _sub dari UI-02_                                                                                                         | Login Perusahaan Berhasil                         | [Aktivitas sistem menampilkan halaman utama perusahaan]                                                                         | [-]                                    | [-]                             |
-| **UI-03**        | **`[AKTOR DIRECT]`**                                                                                                         | **Lupa Password**                                 | [Aktivitas pemulihan kata sandi pengguna]                                                                                       | UI-03.1                                | [-]                             |
-| UI-03.1          | └── _sub dari UI-03_                                                                                                         | Input Email                                       | [Aktivitas input alamat email untuk reset]                                                                                      | UI-03.2                                | [-]                             |
-| UI-03.2          | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-03.1_                                                                               | Verifikasi Email                                  | [Aktivitas verifikasi tautan konfirmasi reset]                                                                                  | [-]                                    | [-]                             |
+| **UI-01**        | **`[AKTOR DIRECT]`** | **Melakukan Registrasi Perusahaan** | [Pendaftaran akun bertahap email → profil → ruang kerja perusahaan → selesai; revisi 6 Desember 2026 dan V2] | UI-01.1, UI-01.3, UI-01.4 | UI-01.2 |
+| UI-01.1          | └── _sub dari UI-01_ | Mengisi Data Registrasi Bertahap | [Email lebih dulu, lalu profil, kata sandi, dan persetujuan tanpa menunggu verifikasi email (V2; sebelumnya hanya setelah email terverifikasi)] | UI-01.1.1 s/d UI-01.1.6 | [-] |
+| UI-01.1.1        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Input Nama Lengkap | [Nama lengkap penanggung jawab akun, 2–100 karakter; setelah langkah email, tanpa menunggu verifikasi (V2)] | [-] | [-] |
+| UI-01.1.2        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Input Email | [Langkah pertama; respons umum yang sama untuk email terdaftar maupun belum] | [-] | [-] |
+| UI-01.1.3        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Input Password | [Kata sandi minimal 12 karakter; tidak dipersistenkan di klien] | [-] | [-] |
+| UI-01.1.4        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Input Konfirmasi Password | [Input ulang kata sandi untuk memastikan kesesuaian] | [-] | [-] |
+| UI-01.1.5        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.3_ | Mengisi Data Perusahaan | [Saat registrasi hanya nama perusahaan; data lain dilengkapi kemudian (CR-AUTH-01)] | UI-01.1.5.1 | [-] |
+| UI-01.1.5.1      | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1.5_ | Input Nama Perusahaan | [Nama perusahaan 2–120 karakter; satu-satunya data perusahaan wajib saat registrasi] | [-] | [-] |
+| UI-01.1.5.2      | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── _dipindahkan_ | Input NPWP | [**Dipindahkan** dari registrasi ke pelengkapan profil organisasi setelah registrasi (CR-AUTH-01); tetap opsional di `organization_profiles`] | [-] | [-] |
+| UI-01.1.5.3      | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── _dipindahkan_ | Input Alamat Perusahaan | [**Dipindahkan** ke pelengkapan profil organisasi (CR-AUTH-01)] | [-] | [-] |
+| UI-01.1.5.4      | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── _dipindahkan_ | Input Nomor Telepon | [**Dipindahkan** ke pelengkapan profil organisasi (CR-AUTH-01)] | [-] | [-] |
+| UI-01.1.6        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Menyetujui Ketentuan Layanan dan Kebijakan Privasi | [Baru; kotak persetujuan wajib, tidak dicentang default; URL/versi dokumen belum tersedia] | [-] | [-] |
+| UI-01.2          | └── _extend dari UI-01_ | Memverifikasi Email melalui Tautan | [Tautan 30 menit dikirim di latar belakang; dapat dibuka kapan saja di `/verify-email` tanpa memblokir registrasi. Sebelum V2 menjadi prasyarat profil (superseded)] | UI-01.2.1 s/d UI-01.2.3 | UI-01.2.E1, UI-01.2.E2 |
+| UI-01.2.1        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.2_ | Membuka Kotak Masuk Email | [Membuka penyedia email yang didaftarkan; tidak terbatas Gmail] | [-] | [-] |
+| UI-01.2.2        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.2_ | Membuka Email Verifikasi | [Membuka pesan dan menekan tautan verifikasi] | [-] | [-] |
+| UI-01.2.3        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.2_ | Verifikasi Email Berhasil | [“Email berhasil diverifikasi.”; status email diperbarui tanpa mengulang registrasi yang sudah selesai] | [-] | [-] |
+| UI-01.2.E1       | &nbsp;&nbsp;&nbsp;&nbsp;└── _extend dari UI-01.2_ | Tautan Tidak Valid | [“Tautan tidak valid atau telah kedaluwarsa.” untuk tautan kedaluwarsa, tidak valid, atau terpakai] | [-] | [-] |
+| UI-01.2.E2       | &nbsp;&nbsp;&nbsp;&nbsp;└── _extend dari UI-01.2_ | Ubah Email | [Mengubah email dari langkah email membatalkan bukti lama dan mengirim tautan baru di latar belakang; tanpa layar tunggu] | [-] | [-] |
+| UI-01.3          | └── _sub dari UI-01_ | Memilih Ruang Kerja Perusahaan | [Memilih “Untuk perusahaan” dan mengisi nama perusahaan; pilihan “Untuk individu” mengikuti UP-01] | UI-01.1.5 | [-] |
+| UI-01.4          | └── _sub dari UI-01_ | Akun Siap | [“Akun Anda siap!”; pemberitahuan “Tautan verifikasi telah dikirim ke email Anda.”; konteks organisasi sebagai Pemilik organisasi; lanjut ke pemilihan paket tanpa hak berbayar otomatis] | [-] | [-] |
+| **UI-02**        | **`[AKTOR DIRECT]`** | **Melakukan Login Perusahaan** | [Login dua langkah; email yang belum terverifikasi tidak memblokir tujuan biasa (V2); MFA reguler ditunda] | UI-02.1, UI-02.2 | UI-02.E1, UI-02.E2 |
+| UI-02.1          | └── _sub dari UI-02_ | Memasukkan Email lalu Kata Sandi | [Email dengan validasi format lokal, lalu kata sandi dengan ubah email dan lupa kata sandi] | [-] | [-] |
+| UI-02.2          | └── _sub dari UI-02_ | Login Perusahaan Berhasil | [Sistem mengarahkan ke tujuan aman dari `nextAction`] | [-] | [-] |
+| UI-02.E1         | └── _extend dari UI-02.1_ | Kredensial Tidak Sesuai | [“Email atau kata sandi tidak sesuai.” tanpa membedakan email tidak dikenal] | [-] | [-] |
+| UI-02.E2         | └── _extend dari UI-02.1_ | Percobaan Dibatasi | [“Terlalu banyak percobaan. Coba lagi nanti.”; pembatasan nyata ditegakkan backend] | [-] | [-] |
+| **UI-03**        | **`[AKTOR DIRECT]`** | **Lupa Password** | [Pemulihan kata sandi pengguna] | UI-03.1 | UI-03.E1 |
+| UI-03.1          | └── _sub dari UI-03_ | Input Email | [Input email; respons umum “Jika email terdaftar, tautan pemulihan akan dikirim.”] | UI-03.2 | [-] |
+| UI-03.2          | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-03.1_ | Membuka Tautan Pemulihan | [Validasi tautan reset 30 menit sekali pakai] | UI-03.3 | [-] |
+| UI-03.3          | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-03.2_ | Membuat Kata Sandi Baru | [Kata sandi baru dan konfirmasi, lalu kembali ke masuk tanpa login otomatis] | [-] | [-] |
+| UI-03.E1         | └── _extend dari UI-03.2_ | Tautan Tidak Valid atau Kedaluwarsa | [Tautan tidak valid, kedaluwarsa, atau terpakai; minta tautan baru] | [-] | [-] |
 | **UI-04**        | **`[AKTOR DIRECT]`**                                                                                                         | **Mengisi Data Dokumen**                          | [Aktivitas utama penyusunan konten Local File TP]                                                                               | UI-04.01 s/d UI-04.09, UI-05, UI-04.11 | UI-04.E1                        |
 | UI-04.E1         | └── _extend dari UI-04_                                                                                                      | Dijadikan dalam draft                             | [Aktivitas penyimpanan sementara progres pengisian dokumen]                                                                     | [-]                                    | [-]                             |
 | UI-04.01         | └── _sub dari UI-04_                                                                                                         | Mengelola Profil Perusahaan                       | [Aktivitas pengisian identitas dan profil utama perusahaan]                                                                     | UI-04.01.1 s/d UI-04.01.9              | [-]                             |

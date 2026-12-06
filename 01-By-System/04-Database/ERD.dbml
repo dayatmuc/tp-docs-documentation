@@ -3,6 +3,20 @@ Project tp_docs_by_system {
   Note: 'Logical ERD TP Docs By System. UUID dibuat aplikasi atau gen_random_uuid(). Semua tabel tenant wajib difilter menggunakan organization_id.'
 }
 
+// Revisi autentikasi 6 Desember 2026 (keputusan AUTH-K1 s/d AUTH-K6, PRD 01-Requirements/PRD.md bagian 11).
+// - ERD ini adalah model logis yang DIUSULKAN, bukan skema yang sudah dimigrasi.
+// - Selisih yang diketahui: dokumen ini memakai PostgreSQL, sedangkan baseline kode saat ini adalah
+//   Prisma MySQL (apps/api/prisma/schema.prisma, migration 20261203000000_init_mysql). Tidak ada perubahan
+//   engine database sebagai bagian dari pekerjaan autentikasi; selisih ini tetap terbuka.
+// - Tabel bertanda PROPOSED / DEFERRED di bawah (registration_sessions, policy_consents, personal_workspaces)
+//   belum ada di Prisma dan baru dibuat pada follow-up backend. Milestone saat ini hanya UI di atas mock adapter.
+// - Struktur MFA (mfa_methods) dipertahankan: MFA Administrator tetap wajib; MFA pengguna reguler ditunda.
+// Revisi V2 6 Desember 2026 (AUTH-V2-1 s/d AUTH-V2-6, PRD bagian 11.4): hanya catatan dan constraint logis yang
+//   terkait urutan verifikasi email yang berubah; tidak ada klaim migration fisik.
+// - Verifikasi email pengguna reguler dipisahkan dari langkah registrasi: users.email_verified_at boleh NULL
+//   setelah registrasi publik selesai. Undangan valid yang terikat email menjadi bukti alamat Karyawan baru.
+// - Tidak ada tabel atau route status akses pribadi; personal_workspaces tetap PROPOSED / DEFERRED.
+
 Enum user_status {
   PENDING_VERIFICATION
   ACTIVE
@@ -214,8 +228,8 @@ Table users {
   email varchar(320) [not null, unique]
   full_name varchar(200) [not null]
   phone varchar(40)
-  status user_status [not null, default: 'PENDING_VERIFICATION']
-  email_verified_at timestamptz
+  status user_status [not null, default: 'PENDING_VERIFICATION', note: 'V2: akun reguler yang selesai registrasi publik dapat aktif walau email belum terverifikasi; kebijakan entitlement terlindungi untuk akun belum terverifikasi ditetapkan backend. Administrator tidak berubah.']
+  email_verified_at timestamptz [note: 'V2: boleh NULL setelah registrasi publik selesai; diisi saat tautan verifikasi dikonsumsi, termasuk verifikasi terlambat. Untuk Karyawan baru dapat diisi dari bukti undangan valid yang terikat email.']
   locale varchar(10) [not null, default: 'id-ID']
   timezone varchar(64) [not null, default: 'Asia/Jakarta']
   last_login_at timestamptz
@@ -250,7 +264,7 @@ Table platform_user_roles {
   }
 }
 
-Table mfa_methods {
+Table mfa_methods [note: 'Dipertahankan. MFA Administrator wajib; MFA pengguna reguler ditunda ke roadmap (AUTH-K3). Jangan dihapus.'] {
   id uuid [pk]
   user_id uuid [not null, ref: > users.id]
   method varchar(32) [not null]
@@ -310,7 +324,7 @@ Table organizations {
   }
 }
 
-Table organization_profiles {
+Table organization_profiles [note: 'NPWP, alamat, dan telepon tidak lagi diisi saat registrasi (CR-AUTH-01); dilengkapi setelah registrasi sehingga kolom tetap nullable.'] {
   organization_id uuid [pk, ref: > organizations.id]
   npwp_ciphertext text
   business_field varchar(255)
@@ -358,6 +372,73 @@ Table invitations {
     (organization_id, status, created_at) [name: 'idx_invitations_org_status']
     (email, status) [name: 'idx_invitations_email_status']
   }
+}
+
+// ---------------------------------------------------------------------------
+// PROPOSED / DEFERRED — onboarding progresif dan ruang kerja pribadi minimal.
+// Belum dimigrasi; mock adapter frontend saat ini tidak menyimpan data ke database.
+// ---------------------------------------------------------------------------
+
+Enum registration_mode {
+  PUBLIC
+  INVITATION
+}
+
+Enum registration_state {
+  EMAIL_PENDING [note: 'Revisi pertama: menunggu verifikasi. V2: email diterima; profil boleh diisi tanpa verifikasi']
+  EMAIL_VERIFIED [note: 'V2: bukan lagi prasyarat profil; status verifikasi dicatat terpisah (email_verified_at)']
+  PROFILE_READY
+  COMPLETED
+  EXPIRED
+}
+
+Enum workspace_kind {
+  COMPANY
+  PERSONAL
+}
+
+Table registration_sessions [note: 'PROPOSED / DEFERRED. Sesi registrasi terbatas yang dirujuk cookie hash. Menyimpan draft nonrahasia saja; password langsung di-hash ke user_passwords saat penyelesaian dan tidak pernah disimpan sebagai draft. Mengubah email menaikkan verification_generation dan membatalkan token lama. V2: state tidak lagi mewajibkan EMAIL_VERIFIED sebelum PROFILE_READY atau COMPLETED; verifikasi terlambat mengisi email_verified_at tanpa mengembalikan state. Mode INVITATION memakai bukti undangan dan tidak menunggu verifikasi.'] {
+  id uuid [pk]
+  session_token_hash varchar(128) [not null, unique]
+  mode registration_mode [not null]
+  state registration_state [not null, default: 'EMAIL_PENDING']
+  normalized_email varchar(320) [not null]
+  verification_generation int [not null, default: 1]
+  email_verified_at timestamptz [note: 'V2: bukti verifikasi draft, independen dari state; boleh NULL saat COMPLETED']
+  invitation_id uuid [ref: > invitations.id]
+  draft_full_name varchar(200)
+  selected_workspace_kind workspace_kind
+  draft_company_name varchar(255)
+  completed_user_id uuid [ref: > users.id]
+  version int [not null, default: 1]
+  expires_at timestamptz [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (normalized_email, state) [name: 'idx_registration_email_state']
+    (expires_at) [name: 'idx_registration_expiry']
+  }
+}
+
+Table policy_consents [note: 'PROPOSED / DEFERRED. Bukti persetujuan Ketentuan Layanan dan Kebijakan Privasi per versi. URL dan versi dokumen kebijakan belum tersedia.'] {
+  id uuid [pk]
+  user_id uuid [not null, ref: > users.id]
+  terms_version varchar(40) [not null]
+  privacy_version varchar(40) [not null]
+  accepted_at timestamptz [not null]
+
+  indexes {
+    (user_id, accepted_at) [name: 'idx_policy_consents_user']
+  }
+}
+
+Table personal_workspaces [note: 'PROPOSED / DEFERRED (AUTH-K2). Ruang kerja pribadi minimal: satu per user, tanpa organization_id, tanpa membership, tanpa langganan, kuota, atau dokumen. Migration fisik ditunda; saat ini hanya representasi kontrak/mock.'] {
+  id uuid [pk]
+  owner_user_id uuid [not null, unique, ref: > users.id]
+  name varchar(200) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
 }
 
 Table plans {
