@@ -48,11 +48,14 @@ URL versioning belum digunakan. Breaking change memerlukan strategi versioning t
 
 Aplikasi pemanggil tidak boleh menggunakan header role atau tenant sebagai sumber otorisasi.
 
+> **Keputusan sesi (AUTH-K5, 6 Desember 2026):** autentikasi browser memakai **cookie sesi same-origin** (Secure, HttpOnly, SameSite eksplisit, perlindungan CSRF/origin pada mutation) dan endpoint sesi kanonis `GET /api/auth/me`. Token sesi tidak disimpan di `localStorage`. Baris `Authorization: Bearer` di atas berlaku untuk pemanggil non-browser bila diputuskan kemudian. **Belum diimplementasikan:** `AuthModule` NestJS masih kosong dan tidak ada handler `/auth/me`; web (`apps/web/src/lib/auth.ts`) sudah memanggil `/api/auth/me`.
+
 ### 3.2 Authentication Assurance
 
-- User Induk: MFA wajib.
-- Karyawan: MFA opsional pada versi awal.
-- Administrator: MFA wajib dan re-authentication untuk tindakan berisiko tinggi.
+- User Induk: MFA wajib — **ditunda** ke roadmap MFA pengguna reguler (AUTH-K3).
+- Karyawan: MFA opsional pada versi awal — **ditunda** (AUTH-K3).
+- Pengguna individu: tanpa MFA pada milestone ini.
+- Administrator: MFA wajib dan re-authentication untuk tindakan berisiko tinggi — **tidak berubah**. Endpoint login reguler tidak boleh menerbitkan assurance Administrator.
 
 ## 4. Response Convention
 
@@ -126,6 +129,8 @@ Error tidak mengungkap secret, stack trace, query, provider response mentah, ata
 | Enterprise/Custom | Mengajukan dan memutuskan quotation | Tidak | Meninjau, membuat quotation, dan mengaktifkan setelah pembayaran |
 | Pengaturan platform | Tidak | Tidak | Sesuai kewenangan Administrator |
 
+Pengguna individu (konteks `personal`, baru): profil pribadi akun sendiri dan status akses ruang kerja pribadi saja. Tidak ada akses ke profil organisasi, anggota, Local File, langganan, pembayaran, atau Enterprise/Custom; endpoint organisasi menolak konteks pribadi.
+
 ## 7. Public dan System Endpoints
 
 | Method | Endpoint | Auth | Fungsi |
@@ -140,7 +145,7 @@ Error tidak mengungkap secret, stack trace, query, provider response mentah, ata
 
 | Method | Endpoint | Auth | Fungsi |
 | --- | --- | --- | --- |
-| POST | `/api/auth/register` | Tidak | Registrasi User Induk dan perusahaan |
+| POST | `/api/auth/register` | Tidak | Registrasi User Induk dan perusahaan. **Superseded** oleh registrasi bertahap §8.2; tidak boleh tersisa sebagai jalan pintas yang melewati verifikasi atau aturan ruang kerja |
 | POST | `/api/auth/verify-email` | Token | Verifikasi email |
 | POST | `/api/auth/resend-verification` | Tidak | Kirim ulang verifikasi |
 | POST | `/api/auth/login` | Tidak | Login tahap password |
@@ -159,6 +164,8 @@ Error tidak mengungkap secret, stack trace, query, provider response mentah, ata
 | GET | `/api/auth/sessions` | Ya | Daftar sesi sendiri |
 | DELETE | `/api/auth/sessions/{sessionId}` | Ya | Cabut sesi tertentu |
 
+Status: seluruh endpoint §8 adalah **kontrak masa depan**; belum ada yang diimplementasikan. Endpoint `/api/auth/mfa/*` tetap berlaku untuk Administrator; penggunaan oleh pengguna reguler ditunda (AUTH-K3). Tidak ada endpoint pemeriksaan keberadaan email.
+
 ### 8.1 Login Response
 
 ```ts
@@ -166,6 +173,48 @@ type LoginResponse =
   | { status: 'MFA_REQUIRED'; challengeId: string; expiresAt: string }
   | { status: 'AUTHENTICATED'; accessToken: string; expiresAt: string; user: SafeUser };
 ```
+
+Untuk browser, keputusan cookie sesi (§3.1) menggantikan `accessToken` pada body; respons memuat sesi aman dan `nextAction`. `MFA_REQUIRED` hanya berlaku untuk Administrator pada milestone ini.
+
+### 8.2 Onboarding Progresif dan Ruang Kerja (diusulkan, ditunda)
+
+Kategori: **Current MVP** = UI memanggil method `AuthApiAdapter` yang dilayani mock adapter frontend; **Deferred** = endpoint di bawah dibangun pada follow-up backend dan dipasang sebagai adapter nyata tanpa mengubah halaman.
+
+| Method adapter (Lane 0) | Endpoint usulan | Auth | Kontrak |
+| --- | --- | --- | --- |
+| `beginRegistration` | `POST /api/auth/registration-sessions` | Tidak | `{email}` atau `{invitationToken}` → respons diterima yang seragam + cookie sesi registrasi terbatas; tanpa penanda keberadaan akun |
+| `getRegistration` | `GET /api/auth/registration-session` | Cookie registrasi | Draft aman dan langkah terjauh yang diizinkan milik sesi sendiri |
+| `updateRegistration` | `PATCH /api/auth/registration-session` | Cookie registrasi | Ubah email (membatalkan verifikasi), nama, atau pilihan ruang kerja; email undangan terkunci |
+| `verifyEmail` | `POST /api/auth/verify-email` | Token | Bukti terikat sesi, email, tujuan, dan undangan; memberi kemampuan onboarding terbatas, bukan akses portal. Memuat tautan GET tidak boleh mengubah state |
+| `resendVerification` | `POST /api/auth/resend-verification` | Cookie registrasi | Respons seragam; cooldown 60 detik |
+| `saveProfile` | `PUT /api/auth/registration-session/profile` | Terverifikasi | Nama, password, konfirmasi, persetujuan dan versi kebijakan; password langsung di-hash, tidak disimpan sebagai draft |
+| `completeRegistration` | `POST /api/auth/registration-session/complete` | Terverifikasi | `Idempotency-Key`; satu transaksi; perusahaan → organisasi + membership `OWNER` (nama saja); individu → `personal_workspaces`; undangan → akun tanpa ruang kerja |
+| `login` | `POST /api/auth/login` | Tidak | Tahap password; kerja hash setara untuk email tidak dikenal; pesan gagal tunggal |
+| `getSession` | `GET /api/auth/me` | Cookie sesi | Sesi aman: user, konteks, `nextAction`, status onboarding |
+| `requestPasswordReset` | `POST /api/auth/forgot-password` | Tidak | Respons seragam; cooldown |
+| `validatePasswordReset` | `POST /api/auth/reset-password/validate` | Token | Menukar token dengan kapabilitas reset terbatas tanpa detail identitas selain petunjuk email tersamar |
+| `resetPassword` | `POST /api/auth/reset-password` | Kapabilitas reset | Konsumsi atomik, ganti hash, cabut sesi, notifikasi; tanpa login otomatis |
+| `resolveInvitation` | `GET /api/invitations/{token}` | Tidak | Ringkasan aman (organisasi, pengundang, email tersamar, peran Karyawan, expiry); tanpa penanda keberadaan akun |
+| `acceptInvitation` | `POST /api/invitations/{token}/accept` | Cookie sesi | Email terverifikasi harus cocok; pemeriksaan kursi, paket, satu organisasi aktif; membership atomik dan idempoten |
+| `rejectInvitation` | `POST /api/invitations/{token}/reject` | Cookie sesi | Status `Rejected` tanpa membership |
+| `getPersonalAccessStatus` | `GET /api/workspaces/personal/access-status` | Cookie sesi, konteks pribadi | Nama ruang kerja dan kemampuan `documents/billing/paidFeatures = false` |
+| — | `POST /api/auth/context` | Cookie sesi | Memilih ruang kerja pribadi milik sendiri atau membership aktif; tidak pernah mempercayai klaim konteks dari klien |
+
+### 8.3 Pemetaan Hasil
+
+Format respons auth dan galat final ditetapkan bersama follow-up backend. Saat ini ada selisih yang tetap terbuka: dokumen ini menetapkan respons ber-envelope (`data`/`error`) dan `/api/me`, sedangkan `apps/web/src/lib/api.ts` dan filter exception API memakai JSON langsung serta web memanggil `/api/auth/me`. `GET /api/auth/me` adalah tampilan sesi; `GET /api/me` (§9) tetap profil pengguna.
+
+| `AuthResult.status` frontend | HTTP usulan | Kode galat usulan |
+| --- | --- | --- |
+| `success` | 200 / 201 / 202 | — |
+| `validation` | 422 | `VALIDATION_FAILED` |
+| `failure` | 500 / 502 / 503 | — |
+| `throttled` (`retryAfterSeconds`) | 429 + `Retry-After` | `AUTH_RATE_LIMITED` |
+| `expired` | 410 | `AUTH_TOKEN_EXPIRED`, `INVITATION_EXPIRED` |
+| `invalid` (`token`/`credentials`/`cancelled`/`state`) | 400 / 401 / 409 | `AUTH_TOKEN_INVALID`, `AUTH_INVALID_CREDENTIALS`, `INVITATION_CANCELLED`, `AUTH_STATE_CONFLICT` |
+| `used` | 409 / 410 | `AUTH_TOKEN_USED`, `INVITATION_USED` |
+| `emailMismatch` | 403 | `INVITATION_EMAIL_MISMATCH` |
+| `accessDenied` (`authenticationRequired`/`verificationRequired`/`seatLimit`/`planInactive`/`alreadyMember`/`forbidden`) | 401 / 403 / 409 | `AUTH_REQUIRED`, `AUTH_EMAIL_NOT_VERIFIED`, `SEAT_LIMIT_REACHED`, `PLAN_INACTIVE`, `MEMBERSHIP_ALREADY_ACTIVE`, `TENANT_ACCESS_DENIED` |
 
 ## 9. Profil Pengguna
 
@@ -637,6 +686,7 @@ Worker memanggil FastAPI melalui HTTPS privat dan kredensial layanan yang dikelo
 - `ACCOUNT_SUSPENDED`
 - `TENANT_ACCESS_DENIED`
 - `DOCUMENT_ASSIGNMENT_REQUIRED`
+- Usulan onboarding (§8.3): `AUTH_RATE_LIMITED`, `AUTH_TOKEN_EXPIRED`, `AUTH_TOKEN_INVALID`, `AUTH_TOKEN_USED`, `AUTH_STATE_CONFLICT`, `AUTH_REQUIRED`, `AUTH_EMAIL_NOT_VERIFIED`, `INVITATION_EXPIRED`, `INVITATION_CANCELLED`, `INVITATION_USED`, `INVITATION_EMAIL_MISMATCH`, `SEAT_LIMIT_REACHED`, `PLAN_INACTIVE`, `MEMBERSHIP_ALREADY_ACTIVE`
 
 ### 27.2 Billing
 
@@ -689,6 +739,8 @@ Worker memanggil FastAPI melalui HTTPS privat dan kredensial layanan yang dikelo
 
 Nilai aktual disimpan sebagai konfigurasi dan ditentukan melalui pengujian.
 
+Kontrak awal autentikasi (AUTH-K5, ditegakkan backend kelak): login 5 kegagalan per 15 menit per email dan IP dengan penundaan progresif dan batas IP yang lebih besar; cooldown kirim ulang verifikasi dan pemulihan 60 detik. Batas wajib terdistribusi lintas replika, tidak mengungkap keberadaan akun melalui `429`, dan tidak mengunci akun hanya karena pihak lain memasukkan emailnya. UI prototipe hanya menampilkan status `throttled` dari mock.
+
 ## 29. Audit Requirements
 
 Mutation berikut wajib mencatat audit:
@@ -699,7 +751,8 @@ Mutation berikut wajib mencatat audit:
 - Local File, upload, import, generate, download, dan delete;
 - pengajuan Enterprise/Custom, quotation, pembayaran, dan aktivasi;
 - perubahan status dokumen, warning, serta penerimaan hasil AI;
-- tindakan Administrator.
+- tindakan Administrator;
+- onboarding (usulan): registrasi diminta, verifikasi dikirim/berhasil/gagal/kedaluwarsa, profil dan persetujuan tersimpan, ruang kerja dibuat, registrasi selesai, login berhasil/gagal/dibatasi, reset diminta/gagal/selesai, undangan diterima/ditolak/ditolak sistem, dan pemilihan konteks.
 
 Audit tidak menyimpan password, token, isi lengkap dokumen, NPWP lengkap, data finansial mentah, atau provider secret.
 

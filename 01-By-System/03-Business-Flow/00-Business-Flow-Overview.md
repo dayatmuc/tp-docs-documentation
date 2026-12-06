@@ -2,7 +2,9 @@
 
 ## 1. Tujuan
 
-Dokumen ini memberikan gambaran tingkat tinggi perjalanan tiga aktor TP Docs, yaitu **User Induk**, **Karyawan**, dan **Administrator**, sejak mengakses sistem sampai menyelesaikan aktivitas dan keluar dari sistem.
+Dokumen ini memberikan gambaran tingkat tinggi perjalanan aktor TP Docs, yaitu **User Induk**, **Karyawan**, **pengguna individu**, dan **Administrator**, sejak mengakses sistem sampai menyelesaikan aktivitas dan keluar dari sistem.
+
+> **Revisi 6 Desember 2026 (keputusan AUTH-K1 s/d AUTH-K6, [PRD §11](../01-Requirements/PRD.md#11-keputusan-autentikasi-dan-onboarding-6-desember-2026)).** Gerbang masuk pengguna reguler kini memakai registrasi progresif (email → verifikasi → profil → ruang kerja) dan login dua langkah tanpa MFA reguler. MFA Administrator tidak berubah. Milestone saat ini adalah UI di atas mock adapter; penegakan keamanan adalah follow-up backend. Rincian: [01-Authentication.md](./01-Authentication.md).
 
 Overview hanya menampilkan proses utama, titik keputusan, hasil alternatif, dan perpindahan tanggung jawab antarpihak. Rincian validasi field, aturan status, proses background, serta exception teknis dijelaskan dalam dokumen business flow terpisah.
 
@@ -40,12 +42,13 @@ Alur utama dimulai dari login dan pembukaan atau pembuatan Local File. User Indu
 ```mermaid
 flowchart TD
     UI_START([Mulai]) --> UI_ACCOUNT{"Sudah memiliki akun?"}
-    UI_ACCOUNT -- "Tidak" --> UI_REGISTER[Registrasi akun dan perusahaan]
-    UI_REGISTER --> UI_VERIFY[Verifikasi email]
-    UI_VERIFY --> UI_LOGIN[Login User Induk]
-    UI_ACCOUNT -- "Ya" --> UI_LOGIN
+    UI_ACCOUNT -- "Tidak" --> UI_REGISTER[Email lalu verifikasi email]
+    UI_REGISTER --> UI_VERIFY[Profil, kata sandi, persetujuan, dan nama perusahaan saja]
+    UI_VERIFY --> UI_PLAN[Akun siap; pilih paket tanpa hak berbayar otomatis]
+    UI_PLAN --> UI_DASHBOARD
+    UI_ACCOUNT -- "Ya" --> UI_LOGIN[Login dua langkah: email lalu kata sandi]
 
-    UI_LOGIN --> UI_AUTH{"Kredensial dan MFA valid?"}
+    UI_LOGIN --> UI_AUTH{"Kredensial valid?"}
     UI_AUTH -- "Tidak" --> UI_RECOVERY{"Lupa password?"}
     UI_RECOVERY -- "Ya" --> UI_RESET[Reset password melalui tautan aman]
     UI_RESET --> UI_LOGIN
@@ -83,7 +86,7 @@ flowchart TD
     classDef process fill:#438fe6,color:#fff,stroke:#2875c7,stroke-width:1.5px;
     classDef decision fill:#1761cf,color:#fff,stroke:#104ba3,stroke-width:2px;
     class UI_START terminal;
-    class UI_REGISTER,UI_VERIFY,UI_LOGIN,UI_RESET,UI_DASHBOARD,UI_TO_SUBSCRIPTION,UI_IDENTITY,UI_DRAFT,UI_ASSIGN,UI_INPUT,UI_SAVE,UI_REFRESH,UI_PROGRESS,UI_REVIEW,UI_WARNING,UI_GENERATE,UI_HISTORY,UI_NEXT process;
+    class UI_REGISTER,UI_VERIFY,UI_PLAN,UI_LOGIN,UI_RESET,UI_DASHBOARD,UI_TO_SUBSCRIPTION,UI_IDENTITY,UI_DRAFT,UI_ASSIGN,UI_INPUT,UI_SAVE,UI_REFRESH,UI_PROGRESS,UI_REVIEW,UI_WARNING,UI_GENERATE,UI_HISTORY,UI_NEXT process;
     class UI_ACCOUNT,UI_AUTH,UI_RECOVERY,UI_DOCUMENT,UI_QUOTA,UI_SECTION,UI_CONFLICT,UI_COMPLETE,UI_RANGE,UI_DECISION decision;
 ```
 
@@ -205,11 +208,11 @@ flowchart TD
 ```mermaid
 flowchart TD
     UK_START([Menerima Link Undangan dari User Induk]) --> UK_OPEN[Membuka link undangan]
-    UK_OPEN --> UK_ACCOUNT{"Sudah memiliki akun TP Docs?"}
-    UK_ACCOUNT -- "Tidak" --> UK_REGISTER[Registrasi akun pribadi menggunakan email tujuan undangan]
-    UK_REGISTER --> UK_VERIFY[Verifikasi email akun baru]
+    UK_OPEN --> UK_ACCOUNT{"Pilihan penerima: Buat akun atau Masuk"}
+    UK_ACCOUNT -- "Buat akun" --> UK_REGISTER[Verifikasi email tujuan undangan]
+    UK_REGISTER --> UK_VERIFY[Profil, kata sandi, dan persetujuan tanpa pilihan ruang kerja]
     UK_VERIFY --> UK_CONTINUE[Melanjutkan kembali ke link undangan]
-    UK_ACCOUNT -- "Ya" --> UK_LOGIN[Login atau melanjutkan dengan akun pribadi]
+    UK_ACCOUNT -- "Masuk" --> UK_LOGIN[Login dua langkah dengan akun pribadi]
     UK_LOGIN --> UK_CONTINUE
     UK_CONTINUE --> UK_VALIDATE[Memvalidasi email akun dengan email tujuan undangan]
     UK_VALIDATE --> UK_VALID{"Undangan valid dan belum kedaluwarsa?"}
@@ -248,6 +251,24 @@ flowchart TD
     class UK_START,UK_END,UK_FINISH terminal;
     class UK_OPEN,UK_REGISTER,UK_VERIFY,UK_LOGIN,UK_CONTINUE,UK_VALIDATE,UK_INVALID,UK_REJECT,UK_MEMBERSHIP,UK_ACCESS,UK_QUOTA,UK_CREATE,UK_GRANT,UK_EDIT,UK_GENERATE,UK_ASSIGNED,UK_COMPANY,UK_PACKAGE,UK_STATUS,UK_EXPIRY,UK_AVAILABLE,UK_EXPIRED,UK_PERSONAL process;
     class UK_ACCOUNT,UK_VALID,UK_DECISION,UK_ACTIVE,UK_SHARE decision;
+```
+
+## 4A. Overview Business Flow — Pengguna Individu
+
+Pengguna individu memilih **Untuk individu** saat registrasi publik. Alurnya berhenti pada status akses ruang kerja pribadi; tidak ada organisasi, membership, paket berbayar, atau dokumen ([Use Case Individu](../02-Use-Case/Individual.md)).
+
+```mermaid
+flowchart TD
+    UP_START([Mulai]) --> UP_ACCOUNT{"Sudah memiliki akun?"}
+    UP_ACCOUNT -- "Tidak" --> UP_EMAIL[Email lalu verifikasi email]
+    UP_EMAIL --> UP_PROFILE[Profil, kata sandi, dan persetujuan]
+    UP_PROFILE --> UP_CHOICE[Pilih Untuk individu]
+    UP_CHOICE --> UP_READY[Akun Anda siap! dengan Ruang kerja pribadi]
+    UP_ACCOUNT -- "Ya" --> UP_LOGIN[Login dua langkah]
+    UP_READY --> UP_STATUS[Ruang kerja pribadi Anda siap.]
+    UP_LOGIN --> UP_STATUS
+    UP_STATUS --> UP_LIMIT[Dokumen serta langganan dan tagihan belum tersedia]
+    UP_LIMIT --> UP_END([Selesai])
 ```
 
 ## 5. Overview Business Flow — Administrator
@@ -325,11 +346,12 @@ Gunakan dokumen berikut untuk melihat langkah, keputusan, alternative flow, exce
 
 | Area Detail                                             | Dokumen                                                          |
 | ------------------------------------------------------- | ---------------------------------------------------------------- |
-| Registrasi, login, MFA, lupa password, dan logout       | [01-Authentication.md](./01-Authentication.md)                   |
+| Registrasi progresif, login, undangan, lupa password, logout, dan MFA Administrator | [01-Authentication.md](./01-Authentication.md) |
+| Layar, copy, dan status autentikasi                     | [08-Auth-Screen-Inventory.md](./08-Auth-Screen-Inventory.md)     |
 | Preview dan generate dokumen                            | [02-Document-Generation.md](./02-Document-Generation.md)         |
 | Pengisian serta pengelolaan Local File                  | [03-Local-File-Management.md](./03-Local-File-Management.md)     |
 | Pembuatan konten atau skema menggunakan AI              | [04-AI-Content-Generation.md](./04-AI-Content-Generation.md)     |
 | Undangan, membership, kursi, dan penugasan              | [05-Membership-Organization.md](./05-Membership-Organization.md) |
 | Paket, pembayaran, Enterprise/Custom, kuota, dan refund | [06-Subscription-Billing.md](./06-Subscription-Billing.md)       |
 
-Dokumen overview ini tidak menggantikan use case. Sumber aktivitas dan kewenangan aktor tetap mengacu pada [Organization-Owner.md](../02-Use-Case/Organization-Owner.md), [Employee.md](../02-Use-Case/Employee.md), dan [Admin.md](../02-Use-Case/Admin.md).
+Dokumen overview ini tidak menggantikan use case. Sumber aktivitas dan kewenangan aktor tetap mengacu pada [Organization-Owner.md](../02-Use-Case/Organization-Owner.md), [Employee.md](../02-Use-Case/Employee.md), [Individual.md](../02-Use-Case/Individual.md), dan [Admin.md](../02-Use-Case/Admin.md).

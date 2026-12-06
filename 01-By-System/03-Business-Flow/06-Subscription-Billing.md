@@ -14,6 +14,15 @@ Karyawan hanya mewarisi akses dari perusahaan dan tidak dapat membeli paket, add
 
 Referensi use case: `UI-08.1` sampai `UI-08.8`, `UA-05`, `UA-06.5`, dan `UK-02`.
 
+### 1.1 Hubungan dengan Registrasi (revisi 6 Desember 2026)
+
+| Kategori | Ketentuan |
+| --- | --- |
+| **Current MVP** | “Akun Anda siap!” hanya menandakan registrasi selesai, **bukan** aktivasi paket. Registrasi perusahaan menghasilkan `nextAction = selectPlan` menuju halaman Langganan; prototipe mock tidak memberi paket, kuota, kursi, atau fitur berbayar apa pun, dan halaman Langganan yang dilindungi `proxy.ts` tidak dapat dibuka tanpa sesi nyata. |
+| **Unchanged existing requirements** | Katalog §2, Free/Trial (satu dokumen selama masa akun, satu User Induk, tanpa add-on atau diskon), aktivasi paket berbayar hanya setelah pembayaran terverifikasi, aturan kursi dan add-on, refund, serta seluruh aturan §13. |
+| **Deferred security enhancements** | Resolver hak akses di server yang menentukan tujuan setelah login dari status langganan, kursi, dan entitlement; default menolak kemampuan berbayar sampai persistensi entitlement nyata tersedia. |
+| **New individual-user requirements** | Ruang kerja pribadi **tidak memenuhi syarat** paket, checkout, kuota, atau add-on pada milestone ini (`billing: false`, `paidFeatures: false`). Langganan pribadi adalah cakupan masa depan yang memerlukan keputusan produk dan harga; langganan pribadi tidak boleh disisipkan ke relasi `organization_id`. |
+
 ## 2. Katalog dan Aturan Paket
 
 | Paket | Periode | Kuota dokumen | Kuota pengguna | Add-on dokumen | Add-on kursi |
@@ -375,6 +384,7 @@ flowchart TD
 
 
 - Hanya User Induk yang dapat membeli paket, add-on, atau mengajukan refund.
+- Penyelesaian registrasi tidak mengaktifkan paket; pengguna individu tidak dapat membeli paket atau add-on pada milestone ini.
 - User Induk tetap menjadi pemilik organisasi pada Free/Trial dan Basic, tetapi tidak dapat mengundang Karyawan.
 - Upgrade Basic ke Professional mengaktifkan hak multi-pengguna setelah pembayaran terverifikasi.
 - Pembayaran upgrade yang gagal tidak mengubah paket, kuota, kursi, periode, atau hak akses sebelumnya.
@@ -507,6 +517,7 @@ Database menyimpan nominal dalam minor unit dan currency ISO-4217. Kanal, negara
 - [Membership and Organization](./05-Membership-Organization.md)
 - [Use Case User Induk](../02-Use-Case/Organization-Owner.md)
 - [Use Case Karyawan](../02-Use-Case/Employee.md)
+- [Use Case Pengguna Individu](../02-Use-Case/Individual.md)
 - [Use Case Administrator](../02-Use-Case/Admin.md)
 - [Functional Requirements](../01-Requirements/Functional-Requirements.md)
 - [Non-Functional Requirements](../01-Requirements/Non-Functional-Requirements.md)

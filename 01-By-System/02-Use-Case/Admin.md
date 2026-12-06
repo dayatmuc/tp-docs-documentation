@@ -4,6 +4,8 @@
 
 Administrator memelihara portal, langganan, akun, keamanan, integrasi, dan siklus data platform SaaS. Administrator tidak mengelola anggota organisasi, tidak mengubah isi Local File, dan tidak mengambil alih pekerjaan perusahaan pelanggan. Setiap Administrator menggunakan akun pribadi, MFA, dan audit log. Tindakan berisiko tinggi memerlukan autentikasi ulang serta persetujuan Administrator kedua.
 
+> **Unchanged existing requirements — revisi autentikasi 6 Desember 2026.** Penundaan MFA pengguna reguler, registrasi progresif, dan ruang kerja pribadi (keputusan AUTH-K1 s/d AUTH-K6, [PRD §11](../01-Requirements/PRD.md#11-keputusan-autentikasi-dan-onboarding-6-desember-2026)) **tidak mengubah** UA-01 maupun persyaratan keamanan Administrator: MFA wajib, validasi perangkat dan sesi, pemblokiran login mencurigakan, autentikasi ulang, dan persetujuan Administrator kedua tetap berlaku. Login reguler tidak menghasilkan sesi `/admin`. Lihat [01-Authentication §4](../03-Business-Flow/01-Authentication.md#4-flow-autentikasi-administrator).
+
 ## 2. Daftar Use Case — Administrator
 
 ### Diskon Event Opsional — UA-05.6

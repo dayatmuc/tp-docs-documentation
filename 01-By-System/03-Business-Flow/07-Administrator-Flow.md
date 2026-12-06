@@ -18,6 +18,8 @@ Administrator tidak diperbolehkan:
 
 Setiap Administrator menggunakan akun pribadi, MFA, dan audit log. Aktivitas berisiko tinggi memerlukan autentikasi ulang dan persetujuan Administrator kedua.
 
+> **Unchanged existing requirements — revisi autentikasi 6 Desember 2026.** Registrasi progresif, penundaan MFA pengguna reguler, dan ruang kerja pribadi (keputusan AUTH-K1 s/d AUTH-K6, [PRD §11](../01-Requirements/PRD.md#11-keputusan-autentikasi-dan-onboarding-6-desember-2026)) **tidak mengubah** flow Administrator. MFA wajib, pembatasan login, pemeriksaan risiko, autentikasi ulang, dan persetujuan Administrator kedua tetap berlaku. Login reguler tidak menghasilkan sesi `/admin`. Lihat [01-Authentication §4](./01-Authentication.md#4-flow-autentikasi-administrator).
+
 ## 2. Flow Utama Portal Administrator
 
 ```mermaid

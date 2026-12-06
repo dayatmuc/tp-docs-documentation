@@ -22,6 +22,8 @@ Urutan aktivitas pengguna dan keputusan bisnis tidak dibahas di sini. Detail ter
 - Integrasi Resend, Xendit, AI, dan malware scanner menggunakan adapter; file memakai repository PostgreSQL internal.
 - Worker mengorkestrasi job AI melalui FastAPI privat. Python menjalankan parsing, menyusun konteks RAG dan menggunakan API provider eksternal. Groq adalah kandidat utama pilot.
 - Seluruh endpoint backend menggunakan prefix `/api`.
+- Autentikasi pengguna reguler (revisi 6 Desember 2026) memakai onboarding progresif dan batas `AuthApiAdapter` di frontend. Milestone saat ini memakai mock adapter; NestJS tetap menjadi sumber otorisasi saat backend dibangun (§8.2).
+- Selisih yang diketahui: dokumen arsitektur memakai PostgreSQL, sedangkan baseline kode saat ini Prisma MySQL. Pekerjaan autentikasi tidak mengubah engine database.
 
 ---
 
@@ -747,6 +749,35 @@ flowchart TB
 - Akses file menggunakan streaming NestJS dengan otorisasi resource dan HTTP Range bila diperlukan.
 - Secret tidak pernah dikirim ke browser.
 
+### 8.2 Autentikasi, onboarding, dan konteks pribadi
+
+Kategori: **Current MVP**, **Deferred security enhancements**, **Unchanged existing requirements**, **New individual-user requirements** ([01-Authentication §1.1](../03-Business-Flow/01-Authentication.md#11-kategori-status-persyaratan)).
+
+```mermaid
+flowchart LR
+    PAGE["Halaman auth Next.js<br/>app/(auth), app/(portal)/workspace"]
+    HOOKS["Hook features/auth/shared<br/>useRegistrationSession, useAuthActions, useAuthSession"]
+    ADAPTER{"AuthApiAdapter<br/>getAuthAdapter / AuthAdapterProvider"}
+    MOCK["Mock adapter<br/>Current MVP, sessionStorage tab"]
+    REAL["Adapter API nyata<br/>Deferred"]
+    API["NestJS /api/auth, /api/invitations,<br/>/api/workspaces — Deferred"]
+    DB[("Database<br/>Deferred")]
+
+    PAGE --> HOOKS
+    HOOKS --> ADAPTER
+    ADAPTER -->|"sekarang"| MOCK
+    ADAPTER -.->|"follow-up"| REAL
+    REAL -.-> API
+    API -.-> DB
+```
+
+| Kategori | Ketentuan arsitektur |
+| --- | --- |
+| **Current MVP** | Halaman memanggil hook di `apps/web/src/features/auth/shared/`; hook memanggil `AuthApiAdapter` dari `packages/contracts/src/auth.ts`. Implementasi default `createMockAuthAdapter()` deterministik; draft nonrahasia di `sessionStorage` tab, kata sandi tidak pernah disimpan. Mock tidak mengeluarkan cookie, sehingga `proxy.ts` tetap memperlakukan pengguna sebagai belum masuk pada route portal yang dilindungi. UI memakai Atomic Design, token Chocolate dari `globals.css`, Geist Sans, dan Lucide ([inventaris layar](../03-Business-Flow/08-Auth-Screen-Inventory.md)). |
+| **Deferred security enhancements** | Modul NestJS auth/users/organizations/workspaces, hashing, email transaksional melalui adapter Resend dan worker notifikasi, cookie sesi HttpOnly + CSRF, `GET /api/auth/me`, rate limiting terdistribusi di Redis, guard yang memeriksa membership aktif (bukan role global), resolver tujuan dan entitlement, serta audit onboarding. Adapter nyata dipasang melalui batas adapter tanpa mengubah halaman. |
+| **Unchanged existing requirements** | Route protection frontend tidak menggantikan otorisasi backend; `/admin/**` hanya untuk `ADMINISTRATOR` dengan MFA dan kontrol risiko yang tidak berubah; isolasi tenant §8.1; secret tidak dikirim ke browser. |
+| **New individual-user requirements** | Konteks aktif bersifat diskriminatif: `organization` (membership aktif), `personal` (ruang kerja pribadi milik sendiri), atau `none`. Konteks pribadi tidak memiliki `organization_id`, membership, atau peran perusahaan; guard tenant menolaknya pada endpoint organisasi, dan personal guard hanya mengizinkan pemilik ruang kerja. Dokumen dan penagihan pribadi di luar cakupan. |
+
 ---
 
 ## 9. Deployment View
@@ -886,6 +917,7 @@ flowchart TB
 - Webhook wajib diverifikasi dan dideduplicasi sebelum mengubah status internal.
 - Database—including metadata dan chunk file—Redis, search, dan queue harus mempertahankan isolasi organisasi.
 - Route protection frontend tidak menggantikan backend authorization.
+- Mock adapter autentikasi tidak boleh diperlakukan sebagai kontrol keamanan; tidak ada cookie palsu atau bypass guard untuk demo.
 - Data rahasia tidak dimasukkan ke log, telemetry, atau error message.
 - Perubahan arsitektur utama dicatat dalam Architecture Decision Record.
 

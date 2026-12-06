@@ -14,13 +14,19 @@ Administrator tidak mengundang, menghapus, atau menugaskan Karyawan. Setiap peng
 
 Referensi use case: `UI-08.2` sampai `UI-08.5`, `UK-01`, dan `UK-02`.
 
+> **Revisi 6 Desember 2026 (AUTH-K1, AUTH-K2, AUTH-K4).**
+> - **Current MVP:** organisasi dibentuk di langkah ruang kerja registrasi publik setelah email terverifikasi dan profil lengkap, dengan **nama perusahaan saja**. Penerima undangan tidak pernah membuat ruang kerja perusahaan atau pribadi. UI berjalan di atas mock adapter.
+> - **Unchanged existing requirements:** aturan kursi, paket multi-pengguna, satu organisasi aktif per Karyawan, link terikat email, terima/tolak eksplisit, dan status undangan pada §9–§10.
+> - **Deferred security enhancements:** pembuatan organisasi dan membership, pemeriksaan kursi dan paket, serta konsumsi undangan secara transaksional di backend. **Penegakan membership tetap persyaratan backend.**
+> - **New individual-user requirements:** ruang kerja pribadi tidak memiliki organisasi maupun membership dan tidak memakai kursi ([Use Case Individu](../02-Use-Case/Individual.md)).
+
 ## 2. Pembentukan Organisasi, User Induk, dan Hak Multi-Pengguna
 
 Pengguna pertama yang membuat perusahaan tetap dicatat sebagai **User Induk** pada seluruh paket. Namun, status User Induk tidak otomatis memberikan hak untuk mengundang Karyawan. Hak multi-pengguna hanya aktif apabila organisasi menggunakan Professional atau Enterprise/Custom dengan kursi yang tersedia.
 
 ```mermaid
 flowchart TD
-    ORG_START([Akun perusahaan berhasil didaftarkan]) --> ORG_PROFILE[User mengisi profil perusahaan]
+    ORG_START([Email terverifikasi dan profil pendaftar lengkap]) --> ORG_PROFILE[Pendaftar memilih Untuk perusahaan dan mengisi nama perusahaan saja]
     ORG_PROFILE --> ORG_CREATE[Sistem membuat Organization]
     ORG_CREATE --> ORG_OWNER[Sistem menetapkan pendaftar sebagai User Induk]
     ORG_OWNER --> ORG_MEMBERSHIP[Buat membership User Induk berstatus Active]
@@ -41,7 +47,7 @@ flowchart TD
     class ORG_MULTI decision;
 ```
 
-User pertama yang menyelesaikan registrasi dan profil perusahaan menjadi User Induk. Pada Free/Trial dan Basic, User Induk tetap dapat menggunakan fitur perusahaan sesuai paket, tetapi menu undangan Karyawan tidak dapat digunakan. Pengalihan kepemilikan organisasi belum menjadi bagian dari flow versi ini.
+User pertama yang menyelesaikan registrasi dengan pilihan **Untuk perusahaan** menjadi User Induk. Saat registrasi hanya nama perusahaan yang wajib; NPWP, alamat, dan telepon dilengkapi kemudian pada profil organisasi (CR-AUTH-01, [01-Authentication §7](./01-Authentication.md#7-jejak-perubahan-persyaratan)). Penyelesaian registrasi tidak mengaktifkan paket berbayar; hubungan paket mengikuti [06-Subscription-Billing](./06-Subscription-Billing.md). Pada Free/Trial dan Basic, User Induk tetap dapat menggunakan fitur perusahaan sesuai paket, tetapi menu undangan Karyawan tidak dapat digunakan. Pengalihan kepemilikan organisasi belum menjadi bagian dari flow versi ini.
 
 ## 3. Flow User Induk Mengundang Karyawan
 
@@ -84,17 +90,17 @@ flowchart TD
 
 ## 4. Flow Karyawan Menerima Undangan
 
-Karyawan menerima link, bukan akun atau password dari User Induk. Jika calon Karyawan belum memiliki akun, registrasi dan verifikasi email dilakukan dari konteks undangan agar link tetap dapat dilanjutkan.
+Karyawan menerima link, bukan akun atau password dari User Induk. Sistem tidak menampilkan apakah email tujuan sudah memiliki akun: penerima memilih **Buat akun** atau **Masuk**. Akun baru memverifikasi email tujuan terlebih dahulu, lalu melengkapi profil, kata sandi, dan persetujuan dari konteks undangan, tanpa memilih ruang kerja atau peran.
 
 ```mermaid
 flowchart TD
     EMP_START([Calon Karyawan membuka link undangan]) --> EMP_TOKEN{"Token tersedia, belum digunakan, dan belum kedaluwarsa?"}
     EMP_TOKEN -- "Tidak" --> EMP_INVALID[Tampilkan undangan tidak valid atau kedaluwarsa]
-    EMP_TOKEN -- "Ya" --> EMP_ACCOUNT{"Sudah memiliki akun TP Docs?"}
-    EMP_ACCOUNT -- "Tidak" --> EMP_REGISTER[Registrasi akun pribadi menggunakan email tujuan]
-    EMP_REGISTER --> EMP_VERIFY[Verifikasi email akun]
+    EMP_TOKEN -- "Ya" --> EMP_ACCOUNT{"Pilihan penerima: Buat akun atau Masuk"}
+    EMP_ACCOUNT -- "Buat akun" --> EMP_REGISTER[Verifikasi email tujuan yang terkunci]
+    EMP_REGISTER --> EMP_VERIFY[Profil, kata sandi, dan persetujuan tanpa ruang kerja]
     EMP_VERIFY --> EMP_CONTINUE[Lanjutkan kembali konteks undangan]
-    EMP_ACCOUNT -- "Ya" --> EMP_LOGIN[Login atau lanjutkan dengan akun aktif]
+    EMP_ACCOUNT -- "Masuk" --> EMP_LOGIN[Login dua langkah atau lanjutkan dengan akun aktif]
     EMP_CONTINUE --> EMP_MATCH
     EMP_LOGIN --> EMP_MATCH{"Email akun sama dengan email tujuan?"}
     EMP_MATCH -- "Tidak" --> EMP_MISMATCH[Tolak penerimaan oleh akun lain]
@@ -252,6 +258,9 @@ flowchart TD
 - Pencabutan membership pembuat menyerahkan akses Local File privatnya kepada User Induk dengan jejak audit; metadata dan isi dokumen tidak terbuka kepada User Induk sebelum pengambilalihan.
 - Penugasan oleh User Induk hanya berlaku pada dokumen buatannya. Berbagi dokumen buatan Karyawan kepada User Induk hanya dapat diubah oleh Karyawan pembuat selama membership aktif dan tidak dapat diteruskan kepada Karyawan lain.
 - Seluruh undangan, penerimaan, pembatalan, penugasan, dan pencabutan akses dicatat pada audit log.
+- Registrasi perusahaan hanya mewajibkan nama perusahaan; data profil organisasi lain dilengkapi setelah registrasi (CR-AUTH-01).
+- Penerima undangan tidak membuat organisasi atau ruang kerja pribadi dan tidak memilih peran; penerimaan hanya dengan izin yang ditetapkan.
+- Ruang kerja pribadi tidak memiliki organisasi, membership, atau kursi, dan tidak diterima oleh endpoint organisasi.
 
 ## 11. Hubungan Organisasi TP Docs dengan Xendit
 
@@ -291,3 +300,4 @@ Referensi Xendit:
 - [Subscription and Billing](./06-Subscription-Billing.md)
 - [Use Case User Induk](../02-Use-Case/Organization-Owner.md)
 - [Use Case Karyawan](../02-Use-Case/Employee.md)
+- [Use Case Pengguna Individu](../02-Use-Case/Individual.md)
