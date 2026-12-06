@@ -19,10 +19,19 @@ Urutan baca yang disarankan: PRD → Use Case → Business Flow → Database dan
 
 Milestone saat ini adalah **prototipe UI frontend dengan mock adapter**, bukan autentikasi produksi. Keputusan, disposisi persyaratan, dan roadmap ada di [PRD §11](./01-Requirements/PRD.md#11-keputusan-autentikasi-dan-onboarding-6-desember-2026). Bagian autentikasi memakai empat kategori: **Current MVP**, **Deferred security enhancements**, **Unchanged existing requirements**, dan **New individual-user requirements**.
 
+**Revisi V2 (hari yang sama, [PRD §11.4](./01-Requirements/PRD.md#114-revisi-v2-6-desember-2026)):**
+- Registrasi publik **Email → Profil → Ruang kerja → Selesai**, dengan verifikasi email lewat tautan di latar belakang yang tidak memblokir.
+- Undangan valid menjadi bukti alamat Karyawan.
+- Pengguna individu diarahkan ke `/dashboard`, tanpa halaman status akses.
+- Tata letak terbagi merek/formulir dengan ikon Lucide.
+- Struktur kode `page.tsx` → `features/auth/*-client.tsx` → `components/organisms/auth/`.
+
+Kebijakan yang digantikan dicatat di [01-Authentication §7.4](./03-Business-Flow/01-Authentication.md#74-kebijakan-yang-digantikan-v2-6-desember-2026). Keamanan Administrator tidak berubah; backend dan pengingat verifikasi dalam aplikasi tetap ditunda.
+
 | Topik | Dokumen |
 | --- | --- |
-| Alur registrasi, login, undangan, pemulihan, dan jejak perubahan (CR-AUTH-01) | [01-Authentication.md](./03-Business-Flow/01-Authentication.md) |
-| Inventaris layar, copy, komponen, dan status | [08-Auth-Screen-Inventory.md](./03-Business-Flow/08-Auth-Screen-Inventory.md) |
+| Alur registrasi, landing verifikasi, login, undangan, pemulihan, dan jejak perubahan (CR-AUTH-01, §7.4 V2) | [01-Authentication.md](./03-Business-Flow/01-Authentication.md) |
+| Inventaris layar, tata letak terbagi, copy, ikon, komponen, dan status | [08-Auth-Screen-Inventory.md](./03-Business-Flow/08-Auth-Screen-Inventory.md) |
 | Pengguna individu dan ruang kerja pribadi minimal | [Individual.md](./02-Use-Case/Individual.md) |
 | Kebutuhan `FR-AUTH-*`, `FR-IND-*`, dan `NFR-AUTH-*` | [Functional](./01-Requirements/Functional-Requirements.md), [Non-Functional](./01-Requirements/Non-Functional-Requirements.md) |
 | Antarmuka API dan data masa depan (diusulkan/ditunda) | [API Contract §8](./05-Architecture/API-Contract.md), [Data Dictionary §3–§4](./04-Database/Data-Dictionary.md), [ERD](./04-Database/ERD.dbml) |

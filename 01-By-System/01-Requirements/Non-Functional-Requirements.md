@@ -81,6 +81,8 @@ Dokumen ini memuat kebutuhan nonfungsional, target layanan, keamanan, retensi, d
 
 ### 1.7 Autentikasi dan Onboarding (revisi 6 Desember 2026)
 
+Diperbarui oleh revisi V2 ([PRD §11.4](./PRD.md#114-revisi-v2-6-desember-2026)): verifikasi email tidak lagi menjadi gerbang registrasi atau login biasa. Pembatalan bukti verifikasi saat email diubah, masa berlaku token, dan perlindungan replay tetap menjadi persyaratan keamanan backend.
+
 Milestone saat ini adalah prototipe frontend dengan mock adapter. Persyaratan keamanan pada §1.2 (hashing, sesi 30 menit, rate limiting, penguncian sementara, audit, isolasi tenant) **tetap berlaku untuk produksi** dan belum diterapkan oleh prototipe.
 
 | ID | Kebutuhan | Kategori |
@@ -91,6 +93,7 @@ Milestone saat ini adalah prototipe frontend dengan mock adapter. Persyaratan ke
 | NFR-AUTH-04 | Pesan publik tidak membedakan email terdaftar atau tidak, baik dari isi, status, maupun waktu respons. Kata sandi dan token mentah tidak dipersistenkan di klien dan tidak masuk log atau telemetry. | Current MVP (klien) + Deferred (waktu respons dan log server) |
 | NFR-AUTH-05 | Sesi cookie HttpOnly/Secure/SameSite dengan perlindungan CSRF, timeout idle 30 menit, rotasi, dan pencabutan; rate limiting terdistribusi per email dan IP (login 5 kegagalan per 15 menit) dengan respons `429` generik. | Deferred |
 | NFR-AUTH-06 | Konteks pribadi terisolasi dari data organisasi; konteks pribadi tidak dapat membaca resource tenant organisasi dan tidak dipakai sebagai pengganti peran perusahaan. | New individual + Deferred (penegakan backend) |
+| NFR-AUTH-07 | Tata letak auth terbagi: panel merek kiri pada desktop (disembunyikan di bawah `md`) dan formulir kanan yang lega dengan ikon Lucide dekoratif (`aria-hidden`) di atas setiap judul. Struktur kode: folder route hanya berisi `page.tsx` metadata tipis, logika client di `features/auth/*-client.tsx`, organisme presentasi di `components/organisms/auth/`, serta satu pemilik untuk adapter, hook, skema, dan copy. Pilihan ruang kerja memakai kartu radio semantik, bukan dropdown `ChoiceSelect`. *(V2, AUTH-V2-4 dan AUTH-V2-5.)* | Current MVP |
 
 ## Kendali workspace AI Version B
 

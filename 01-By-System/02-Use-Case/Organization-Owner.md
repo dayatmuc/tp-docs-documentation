@@ -50,26 +50,26 @@ flowchart LR
 
 #### 2.1.2 Registrasi, Login, dan Lupa Password
 
-> **Revisi 6 Desember 2026 (AUTH-K1, AUTH-K3, AUTH-K4).** Registrasi kini bertahap: email → verifikasi → profil dan persetujuan → ruang kerja perusahaan dengan **nama perusahaan saja** → selesai. NPWP, alamat, dan telepon (`UI-01.1.5.2` s/d `UI-01.1.5.4`) **dipindahkan** ke pelengkapan profil organisasi setelah registrasi (CR-AUTH-01), bukan dihapus. MFA wajib User Induk ditunda. Milestone saat ini adalah UI di atas mock adapter; penegakan keamanan adalah follow-up backend. Rincian alur: [01-Authentication §2](../03-Business-Flow/01-Authentication.md); layar: [08-Auth-Screen-Inventory](../03-Business-Flow/08-Auth-Screen-Inventory.md).
+> **Revisi 6 Desember 2026 (AUTH-K1, AUTH-K3, AUTH-K4), diperbarui V2 (AUTH-V2-1, AUTH-V2-4).** Registrasi kini bertahap: **email → profil dan persetujuan → ruang kerja perusahaan dengan nama perusahaan saja → selesai**. Verifikasi email (`UI-01.2`) berjalan melalui tautan yang dikirim di latar belakang dan **tidak memblokir** registrasi; kebijakan revisi pertama “verifikasi sebelum profil” superseded ([01-Authentication §7.4](../03-Business-Flow/01-Authentication.md#74-kebijakan-yang-digantikan-v2-6-desember-2026)). NPWP, alamat, dan telepon (`UI-01.1.5.2` s/d `UI-01.1.5.4`) **dipindahkan** ke pelengkapan profil organisasi setelah registrasi (CR-AUTH-01), bukan dihapus. MFA wajib User Induk ditunda. Milestone saat ini adalah UI di atas mock adapter; penegakan keamanan adalah follow-up backend. Rincian alur: [01-Authentication §2](../03-Business-Flow/01-Authentication.md); layar: [08-Auth-Screen-Inventory](../03-Business-Flow/08-Auth-Screen-Inventory.md).
 
 ```mermaid
 flowchart TB
     UI01(["UI-01<br/>Registrasi Perusahaan"])
     UI011["UI-01.1<br/>Mengisi Data Registrasi Bertahap"]
     UI0112["UI-01.1.2<br/>Input Email"]
-    UI012["UI-01.2<br/>Memverifikasi Email"]
+    UI012["UI-01.2<br/>Memverifikasi Email melalui Tautan<br/>latar belakang, tidak memblokir"]
     UI0111["UI-01.1.1, UI-01.1.3, UI-01.1.4<br/>Nama lengkap, kata sandi & konfirmasi"]
     UI0116["UI-01.1.6<br/>Menyetujui Ketentuan Layanan & Kebijakan Privasi"]
     UI013["UI-01.3<br/>Memilih Untuk perusahaan"]
     UI0115["UI-01.1.5.1<br/>Input Nama Perusahaan saja"]
     UI014["UI-01.4<br/>Akun Anda siap!"]
     UI012E1["UI-01.2.E1<br/>Tautan tidak valid, kedaluwarsa, atau terpakai"]
-    UI012E2["UI-01.2.E2<br/>Kirim ulang atau ubah email"]
+    UI012E2["UI-01.2.E2<br/>Ubah email: tautan baru, bukti lama batal"]
     UI01R["UI-01.1.5.2 s/d UI-01.1.5.4<br/>NPWP, alamat & telepon<br/>dipindahkan ke pelengkapan profil organisasi"]
 
     UI01 -. "&lt;&lt;include&gt;&gt;" .-> UI011
     UI011 -. "&lt;&lt;include&gt;&gt;" .-> UI0112
-    UI01 -. "&lt;&lt;include&gt;&gt;" .-> UI012
+    UI01 -. "&lt;&lt;extend&gt;&gt;" .-> UI012
     UI011 -. "&lt;&lt;include&gt;&gt;" .-> UI0111
     UI011 -. "&lt;&lt;include&gt;&gt;" .-> UI0116
     UI01 -. "&lt;&lt;include&gt;&gt;" .-> UI013
@@ -304,9 +304,9 @@ flowchart TB
 
 | ID               | Tingkat / Induk                                                                                                              | Use Case                                          | Deskripsi / Aktivitas                                                                                                           | Include (`<<include>>`)                | Extend (`<<extend>>`)           |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------- |
-| **UI-01**        | **`[AKTOR DIRECT]`** | **Melakukan Registrasi Perusahaan** | [Pendaftaran akun bertahap yang berakhir dengan ruang kerja perusahaan; revisi 6 Desember 2026] | UI-01.1, UI-01.2, UI-01.3, UI-01.4 | [-] |
-| UI-01.1          | └── _sub dari UI-01_ | Mengisi Data Registrasi Bertahap | [Email lebih dulu; profil, kata sandi, dan persetujuan hanya setelah email terverifikasi] | UI-01.1.1 s/d UI-01.1.6 | [-] |
-| UI-01.1.1        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Input Nama Lengkap | [Nama lengkap penanggung jawab akun, 2–100 karakter; setelah verifikasi] | [-] | [-] |
+| **UI-01**        | **`[AKTOR DIRECT]`** | **Melakukan Registrasi Perusahaan** | [Pendaftaran akun bertahap email → profil → ruang kerja perusahaan → selesai; revisi 6 Desember 2026 dan V2] | UI-01.1, UI-01.3, UI-01.4 | UI-01.2 |
+| UI-01.1          | └── _sub dari UI-01_ | Mengisi Data Registrasi Bertahap | [Email lebih dulu, lalu profil, kata sandi, dan persetujuan tanpa menunggu verifikasi email (V2; sebelumnya hanya setelah email terverifikasi)] | UI-01.1.1 s/d UI-01.1.6 | [-] |
+| UI-01.1.1        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Input Nama Lengkap | [Nama lengkap penanggung jawab akun, 2–100 karakter; setelah langkah email, tanpa menunggu verifikasi (V2)] | [-] | [-] |
 | UI-01.1.2        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Input Email | [Langkah pertama; respons umum yang sama untuk email terdaftar maupun belum] | [-] | [-] |
 | UI-01.1.3        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Input Password | [Kata sandi minimal 12 karakter; tidak dipersistenkan di klien] | [-] | [-] |
 | UI-01.1.4        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Input Konfirmasi Password | [Input ulang kata sandi untuk memastikan kesesuaian] | [-] | [-] |
@@ -316,15 +316,15 @@ flowchart TB
 | UI-01.1.5.3      | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── _dipindahkan_ | Input Alamat Perusahaan | [**Dipindahkan** ke pelengkapan profil organisasi (CR-AUTH-01)] | [-] | [-] |
 | UI-01.1.5.4      | &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── _dipindahkan_ | Input Nomor Telepon | [**Dipindahkan** ke pelengkapan profil organisasi (CR-AUTH-01)] | [-] | [-] |
 | UI-01.1.6        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.1_ | Menyetujui Ketentuan Layanan dan Kebijakan Privasi | [Baru; kotak persetujuan wajib, tidak dicentang default; URL/versi dokumen belum tersedia] | [-] | [-] |
-| UI-01.2          | └── _sub dari UI-01_ | Memverifikasi Email | [Membuka tautan verifikasi 30 menit sebelum melanjutkan ke profil] | UI-01.2.1 s/d UI-01.2.3 | UI-01.2.E1, UI-01.2.E2 |
+| UI-01.2          | └── _extend dari UI-01_ | Memverifikasi Email melalui Tautan | [Tautan 30 menit dikirim di latar belakang; dapat dibuka kapan saja di `/verify-email` tanpa memblokir registrasi. Sebelum V2 menjadi prasyarat profil (superseded)] | UI-01.2.1 s/d UI-01.2.3 | UI-01.2.E1, UI-01.2.E2 |
 | UI-01.2.1        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.2_ | Membuka Kotak Masuk Email | [Membuka penyedia email yang didaftarkan; tidak terbatas Gmail] | [-] | [-] |
 | UI-01.2.2        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.2_ | Membuka Email Verifikasi | [Membuka pesan dan menekan tautan verifikasi] | [-] | [-] |
-| UI-01.2.3        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.2_ | Verifikasi Email Berhasil | [Email terverifikasi dan langkah profil terbuka; akun belum dibuat sampai UI-01.4] | [-] | [-] |
-| UI-01.2.E1       | &nbsp;&nbsp;&nbsp;&nbsp;└── _extend dari UI-01.2_ | Tautan Tidak Valid | [Tautan kedaluwarsa, tidak valid, atau terpakai tidak memajukan langkah] | [-] | [-] |
-| UI-01.2.E2       | &nbsp;&nbsp;&nbsp;&nbsp;└── _extend dari UI-01.2_ | Kirim Ulang atau Ubah Email | [Kirim ulang dengan cooldown 60 detik; ubah email membatalkan verifikasi] | [-] | [-] |
+| UI-01.2.3        | &nbsp;&nbsp;&nbsp;&nbsp;└── _sub dari UI-01.2_ | Verifikasi Email Berhasil | [“Email berhasil diverifikasi.”; status email diperbarui tanpa mengulang registrasi yang sudah selesai] | [-] | [-] |
+| UI-01.2.E1       | &nbsp;&nbsp;&nbsp;&nbsp;└── _extend dari UI-01.2_ | Tautan Tidak Valid | [“Tautan tidak valid atau telah kedaluwarsa.” untuk tautan kedaluwarsa, tidak valid, atau terpakai] | [-] | [-] |
+| UI-01.2.E2       | &nbsp;&nbsp;&nbsp;&nbsp;└── _extend dari UI-01.2_ | Ubah Email | [Mengubah email dari langkah email membatalkan bukti lama dan mengirim tautan baru di latar belakang; tanpa layar tunggu] | [-] | [-] |
 | UI-01.3          | └── _sub dari UI-01_ | Memilih Ruang Kerja Perusahaan | [Memilih “Untuk perusahaan” dan mengisi nama perusahaan; pilihan “Untuk individu” mengikuti UP-01] | UI-01.1.5 | [-] |
-| UI-01.4          | └── _sub dari UI-01_ | Akun Siap | [“Akun Anda siap!”; konteks organisasi sebagai Pemilik organisasi; lanjut ke pemilihan paket tanpa hak berbayar otomatis] | [-] | [-] |
-| **UI-02**        | **`[AKTOR DIRECT]`** | **Melakukan Login Perusahaan** | [Login dua langkah menggunakan akun yang telah terverifikasi; MFA reguler ditunda] | UI-02.1, UI-02.2 | UI-02.E1, UI-02.E2 |
+| UI-01.4          | └── _sub dari UI-01_ | Akun Siap | [“Akun Anda siap!”; pemberitahuan “Tautan verifikasi telah dikirim ke email Anda.”; konteks organisasi sebagai Pemilik organisasi; lanjut ke pemilihan paket tanpa hak berbayar otomatis] | [-] | [-] |
+| **UI-02**        | **`[AKTOR DIRECT]`** | **Melakukan Login Perusahaan** | [Login dua langkah; email yang belum terverifikasi tidak memblokir tujuan biasa (V2); MFA reguler ditunda] | UI-02.1, UI-02.2 | UI-02.E1, UI-02.E2 |
 | UI-02.1          | └── _sub dari UI-02_ | Memasukkan Email lalu Kata Sandi | [Email dengan validasi format lokal, lalu kata sandi dengan ubah email dan lupa kata sandi] | [-] | [-] |
 | UI-02.2          | └── _sub dari UI-02_ | Login Perusahaan Berhasil | [Sistem mengarahkan ke tujuan aman dari `nextAction`] | [-] | [-] |
 | UI-02.E1         | └── _extend dari UI-02.1_ | Kredensial Tidak Sesuai | [“Email atau kata sandi tidak sesuai.” tanpa membedakan email tidak dikenal] | [-] | [-] |

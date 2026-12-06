@@ -178,26 +178,28 @@ Untuk browser, keputusan cookie sesi (§3.1) menggantikan `accessToken` pada bod
 
 ### 8.2 Onboarding Progresif dan Ruang Kerja (diusulkan, ditunda)
 
+Revisi V2 ([PRD §11.4](../01-Requirements/PRD.md#114-revisi-v2-6-desember-2026)): urutan `email → profile → workspace → success` (invitee `profile → success`), verifikasi email terpisah dari langkah, dan tanpa endpoint status akses pribadi. Semua endpoint di bawah tetap usulan; backend belum dibangun dan selisih engine database (PostgreSQL di dokumen vs Prisma MySQL di kode) tetap terbuka.
+
 Kategori: **Current MVP** = UI memanggil method `AuthApiAdapter` yang dilayani mock adapter frontend; **Deferred** = endpoint di bawah dibangun pada follow-up backend dan dipasang sebagai adapter nyata tanpa mengubah halaman.
 
 | Method adapter (Lane 0) | Endpoint usulan | Auth | Kontrak |
 | --- | --- | --- | --- |
 | `beginRegistration` | `POST /api/auth/registration-sessions` | Tidak | `{email}` atau `{invitationToken}` → respons diterima yang seragam + cookie sesi registrasi terbatas; tanpa penanda keberadaan akun |
 | `getRegistration` | `GET /api/auth/registration-session` | Cookie registrasi | Draft aman dan langkah terjauh yang diizinkan milik sesi sendiri |
-| `updateRegistration` | `PATCH /api/auth/registration-session` | Cookie registrasi | Ubah email (membatalkan verifikasi), nama, atau pilihan ruang kerja; email undangan terkunci |
-| `verifyEmail` | `POST /api/auth/verify-email` | Token | Bukti terikat sesi, email, tujuan, dan undangan; memberi kemampuan onboarding terbatas, bukan akses portal. Memuat tautan GET tidak boleh mengubah state |
-| `resendVerification` | `POST /api/auth/resend-verification` | Cookie registrasi | Respons seragam; cooldown 60 detik |
-| `saveProfile` | `PUT /api/auth/registration-session/profile` | Terverifikasi | Nama, password, konfirmasi, persetujuan dan versi kebijakan; password langsung di-hash, tidak disimpan sebagai draft |
-| `completeRegistration` | `POST /api/auth/registration-session/complete` | Terverifikasi | `Idempotency-Key`; satu transaksi; perusahaan → organisasi + membership `OWNER` (nama saja); individu → `personal_workspaces`; undangan → akun tanpa ruang kerja |
+| `updateRegistration` | `PATCH /api/auth/registration-session` | Cookie registrasi | Ubah email (membatalkan bukti verifikasi lama dan mengirim tautan baru di latar belakang), nama, atau pilihan ruang kerja; email undangan terkunci |
+| `verifyEmail` | `POST /api/auth/verify-email` | Token | Landing mandiri tautan email (V2): menandai email terverifikasi untuk draft yang belum selesai maupun akun yang sudah selesai, tanpa mengulang registrasi; tidak bergantung pada draft di perangkat yang sama. Token hash, 30 menit, sekali pakai, terikat generasi email, anti-replay. Memuat tautan GET tidak boleh mengubah state. *(Revisi pertama: bukti yang membuka langkah profil; superseded.)* |
+| `resendVerification` | `POST /api/auth/resend-verification` | Cookie registrasi atau sesi | Respons seragam; cooldown 60 detik; tidak memblokir alur |
+| `saveProfile` | `PUT /api/auth/registration-session/profile` | Cookie registrasi (V2: tanpa syarat verifikasi; invitee memakai bukti undangan) | Nama, password, konfirmasi, persetujuan dan versi kebijakan; password langsung di-hash, tidak disimpan sebagai draft |
+| `completeRegistration` | `POST /api/auth/registration-session/complete` | Cookie registrasi (V2: tanpa syarat verifikasi; `emailVerified` dapat `false` di hasil) | `Idempotency-Key`; satu transaksi; perusahaan → organisasi + membership `OWNER` (nama saja); individu → `personal_workspaces`; undangan → akun tanpa ruang kerja |
 | `login` | `POST /api/auth/login` | Tidak | Tahap password; kerja hash setara untuk email tidak dikenal; pesan gagal tunggal |
 | `getSession` | `GET /api/auth/me` | Cookie sesi | Sesi aman: user, konteks, `nextAction`, status onboarding |
 | `requestPasswordReset` | `POST /api/auth/forgot-password` | Tidak | Respons seragam; cooldown |
 | `validatePasswordReset` | `POST /api/auth/reset-password/validate` | Token | Menukar token dengan kapabilitas reset terbatas tanpa detail identitas selain petunjuk email tersamar |
 | `resetPassword` | `POST /api/auth/reset-password` | Kapabilitas reset | Konsumsi atomik, ganti hash, cabut sesi, notifikasi; tanpa login otomatis |
 | `resolveInvitation` | `GET /api/invitations/{token}` | Tidak | Ringkasan aman (organisasi, pengundang, email tersamar, peran Karyawan, expiry); tanpa penanda keberadaan akun |
-| `acceptInvitation` | `POST /api/invitations/{token}/accept` | Cookie sesi | Email terverifikasi harus cocok; pemeriksaan kursi, paket, satu organisasi aktif; membership atomik dan idempoten |
+| `acceptInvitation` | `POST /api/invitations/{token}/accept` | Cookie sesi | Email akun harus cocok dengan email undangan (undangan valid menjadi bukti alamat untuk akun baru, V2); pemeriksaan kursi, paket, satu organisasi aktif; membership atomik dan idempoten |
 | `rejectInvitation` | `POST /api/invitations/{token}/reject` | Cookie sesi | Status `Rejected` tanpa membership |
-| `getPersonalAccessStatus` | `GET /api/workspaces/personal/access-status` | Cookie sesi, konteks pribadi | Nama ruang kerja dan kemampuan `documents/billing/paidFeatures = false` |
+| ~~`getPersonalAccessStatus`~~ | ~~`GET /api/workspaces/personal/access-status`~~ | — | **Superseded oleh AUTH-V2-3**: method dihapus dari kontrak V2; pengguna individu diarahkan ke `/dashboard` dan kemampuan pribadi tetap `false` melalui sesi |
 | — | `POST /api/auth/context` | Cookie sesi | Memilih ruang kerja pribadi milik sendiri atau membership aktif; tidak pernah mempercayai klaim konteks dari klien |
 
 ### 8.3 Pemetaan Hasil
@@ -214,7 +216,7 @@ Format respons auth dan galat final ditetapkan bersama follow-up backend. Saat i
 | `invalid` (`token`/`credentials`/`cancelled`/`state`) | 400 / 401 / 409 | `AUTH_TOKEN_INVALID`, `AUTH_INVALID_CREDENTIALS`, `INVITATION_CANCELLED`, `AUTH_STATE_CONFLICT` |
 | `used` | 409 / 410 | `AUTH_TOKEN_USED`, `INVITATION_USED` |
 | `emailMismatch` | 403 | `INVITATION_EMAIL_MISMATCH` |
-| `accessDenied` (`authenticationRequired`/`verificationRequired`/`seatLimit`/`planInactive`/`alreadyMember`/`forbidden`) | 401 / 403 / 409 | `AUTH_REQUIRED`, `AUTH_EMAIL_NOT_VERIFIED`, `SEAT_LIMIT_REACHED`, `PLAN_INACTIVE`, `MEMBERSHIP_ALREADY_ACTIVE`, `TENANT_ACCESS_DENIED` |
+| `accessDenied` (`authenticationRequired`/`verificationRequired`/`seatLimit`/`planInactive`/`alreadyMember`/`forbidden`; sejak V2 `verificationRequired` hanya untuk entitlement terlindungi yang ditetapkan backend, **bukan** gerbang universal registrasi atau login) | 401 / 403 / 409 | `AUTH_REQUIRED`, `AUTH_EMAIL_NOT_VERIFIED`, `SEAT_LIMIT_REACHED`, `PLAN_INACTIVE`, `MEMBERSHIP_ALREADY_ACTIVE`, `TENANT_ACCESS_DENIED` |
 
 ## 9. Profil Pengguna
 

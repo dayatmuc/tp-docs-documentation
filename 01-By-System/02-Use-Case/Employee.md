@@ -2,9 +2,9 @@
 
 ## 1. Definisi Aktor Karyawan
 
-**Karyawan** adalah pengguna tambahan yang menerima link undangan dari User Induk dan menggunakan akun pribadi untuk bergabung ke perusahaan. Jika belum memiliki akun, calon Karyawan memverifikasi email tujuan undangan terlebih dahulu, lalu melengkapi profil, kata sandi, dan persetujuan melalui alur undangan. Karyawan tidak memilih atau membuat ruang kerja perusahaan maupun pribadi dan tidak memilih peran. Karyawan memperoleh fitur sesuai langganan perusahaan.
+**Karyawan** adalah pengguna tambahan yang menerima link undangan dari User Induk dan menggunakan akun pribadi untuk bergabung ke perusahaan. Jika belum memiliki akun, undangan valid yang terikat email menjadi bukti alamat (V2), sehingga calon Karyawan langsung melengkapi profil, kata sandi, dan persetujuan melalui alur undangan. Karyawan tidak memilih atau membuat ruang kerja perusahaan maupun pribadi dan tidak memilih peran. Karyawan memperoleh fitur sesuai langganan perusahaan.
 
-> **Revisi 6 Desember 2026 (AUTH-K3, AUTH-K4).** UK-01 memakai onboarding progresif tanpa pemeriksaan keberadaan akun: penerima memilih sendiri **Buat akun** atau **Masuk**. MFA opsional Karyawan ditunda. Milestone saat ini adalah UI di atas mock adapter; validasi token, kursi, paket, dan pembuatan membership tetap merupakan persyaratan backend. Rincian alur: [01-Authentication §3](../03-Business-Flow/01-Authentication.md#3-flow-autentikasi-karyawan); layar: [08-Auth-Screen-Inventory](../03-Business-Flow/08-Auth-Screen-Inventory.md).
+> **Revisi 6 Desember 2026 (AUTH-K3, AUTH-K4), diperbarui V2 (AUTH-V2-2).** Kapabilitas undangan yang valid dan terikat email menjadi bukti alamat; akun baru langsung mengisi profil tanpa langkah verifikasi terpisah (urutan revisi pertama “verifikasi lalu profil” superseded, lihat [01-Authentication §7.4](../03-Business-Flow/01-Authentication.md#74-kebijakan-yang-digantikan-v2-6-desember-2026)). UK-01 memakai onboarding progresif tanpa pemeriksaan keberadaan akun: penerima memilih sendiri **Buat akun** atau **Masuk**. MFA opsional Karyawan ditunda. Milestone saat ini adalah UI di atas mock adapter; validasi token, kursi, paket, dan pembuatan membership tetap merupakan persyaratan backend. Rincian alur: [01-Authentication §3](../03-Business-Flow/01-Authentication.md#3-flow-autentikasi-karyawan); layar: [08-Auth-Screen-Inventory](../03-Business-Flow/08-Auth-Screen-Inventory.md).
 
 ## 2. Daftar Use Case — Karyawan
 
@@ -28,7 +28,7 @@ flowchart TB
 
     OPEN["UK-01.1<br/>Membuka Link Undangan"]
     CHECK["UK-01.2<br/>Memilih Buat akun atau Masuk"]
-    REGISTER["UK-01.2.E1<br/>Verifikasi Email Tujuan lalu Profil"]
+    REGISTER["UK-01.2.E1<br/>Profil Akun Baru<br/>undangan valid = bukti alamat"]
     LOGIN["UK-01.3<br/>Login atau Melanjutkan dengan Akun"]
     VALIDATE["UK-01.4<br/>Memvalidasi Email Undangan"]
     ACCEPT["UK-01.5<br/>Menyetujui Bergabung"]
@@ -87,7 +87,7 @@ flowchart TB
 | **UK-01**  | **`[AKTOR DIRECT]`**      | **Menerima Undangan Langganan Perusahaan** | [Aktivitas menerima akses paket perusahaan melalui link undangan yang dikirim ke email calon Karyawan] | UK-01.1 s/d UK-01.6     | UK-01.E1 s/d UK-01.E4 |
 | UK-01.1    | └── _sub dari UK-01_      | Membuka Link Undangan                      | [Aktivitas membuka tautan unik yang dikirim User Induk melalui sistem]                                 | [-]                     | [-]                   |
 | UK-01.2    | └── _sub dari UK-01_      | Memilih Buat akun atau Masuk               | [Penerima memilih sendiri; sistem tidak menampilkan apakah email tujuan sudah memiliki akun (sebelumnya: sistem memeriksa kepemilikan akun)] | [-]                     | UK-01.2.E1            |
-| UK-01.2.E1 | └── _extend dari UK-01.2_ | Verifikasi Email lalu Profil Akun Baru     | [Verifikasi email tujuan yang terkunci, lalu nama lengkap, kata sandi minimal 12, konfirmasi, dan persetujuan; tanpa pilihan ruang kerja] | [-]                     | [-]                   |
+| UK-01.2.E1 | └── _extend dari UK-01.2_ | Profil Akun Baru (undangan sebagai bukti alamat) | [Undangan valid yang terikat email menjadi bukti alamat (V2); email terkunci; nama lengkap, kata sandi minimal 12, konfirmasi, dan persetujuan; tanpa langkah verifikasi terpisah, tanpa pilihan ruang kerja atau peran. Sebelumnya: verifikasi email tujuan lalu profil (superseded)] | [-]                     | [-]                   |
 | UK-01.3    | └── _sub dari UK-01_      | Login atau Melanjutkan dengan Akun         | [Login dua langkah email lalu kata sandi tanpa kehilangan konteks link undangan]                       | [-]                     | [-]                   |
 | UK-01.4    | └── _sub dari UK-01_      | Memvalidasi Email Undangan                 | [Aktivitas memastikan email akun sama dengan email tujuan undangan]                                    | [-]                     | [-]                   |
 | UK-01.5    | └── _sub dari UK-01_      | Menyetujui Bergabung                       | [Memilih “Terima undangan”; membership dengan izin yang ditetapkan pengundang, tanpa pemilih peran]   | [-]                     | UK-01.E4              |

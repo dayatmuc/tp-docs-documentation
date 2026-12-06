@@ -14,8 +14,8 @@ Administrator tidak mengundang, menghapus, atau menugaskan Karyawan. Setiap peng
 
 Referensi use case: `UI-08.2` sampai `UI-08.5`, `UK-01`, dan `UK-02`.
 
-> **Revisi 6 Desember 2026 (AUTH-K1, AUTH-K2, AUTH-K4).**
-> - **Current MVP:** organisasi dibentuk di langkah ruang kerja registrasi publik setelah email terverifikasi dan profil lengkap, dengan **nama perusahaan saja**. Penerima undangan tidak pernah membuat ruang kerja perusahaan atau pribadi. UI berjalan di atas mock adapter.
+> **Revisi 6 Desember 2026 (AUTH-K1, AUTH-K2, AUTH-K4), diperbarui V2 (AUTH-V2-1, AUTH-V2-2).**
+> - **Current MVP:** organisasi dibentuk di langkah ruang kerja registrasi publik setelah profil lengkap, tanpa menunggu verifikasi email (V2; sebelumnya setelah email terverifikasi), dengan **nama perusahaan saja**. Penerima undangan tidak pernah membuat ruang kerja perusahaan atau pribadi. UI berjalan di atas mock adapter.
 > - **Unchanged existing requirements:** aturan kursi, paket multi-pengguna, satu organisasi aktif per Karyawan, link terikat email, terima/tolak eksplisit, dan status undangan pada §9–§10.
 > - **Deferred security enhancements:** pembuatan organisasi dan membership, pemeriksaan kursi dan paket, serta konsumsi undangan secara transaksional di backend. **Penegakan membership tetap persyaratan backend.**
 > - **New individual-user requirements:** ruang kerja pribadi tidak memiliki organisasi maupun membership dan tidak memakai kursi ([Use Case Individu](../02-Use-Case/Individual.md)).
@@ -26,7 +26,7 @@ Pengguna pertama yang membuat perusahaan tetap dicatat sebagai **User Induk** pa
 
 ```mermaid
 flowchart TD
-    ORG_START([Email terverifikasi dan profil pendaftar lengkap]) --> ORG_PROFILE[Pendaftar memilih Untuk perusahaan dan mengisi nama perusahaan saja]
+    ORG_START([Profil pendaftar lengkap; verifikasi email berjalan terpisah]) --> ORG_PROFILE[Pendaftar memilih Untuk perusahaan dan mengisi nama perusahaan saja]
     ORG_PROFILE --> ORG_CREATE[Sistem membuat Organization]
     ORG_CREATE --> ORG_OWNER[Sistem menetapkan pendaftar sebagai User Induk]
     ORG_OWNER --> ORG_MEMBERSHIP[Buat membership User Induk berstatus Active]
@@ -90,14 +90,14 @@ flowchart TD
 
 ## 4. Flow Karyawan Menerima Undangan
 
-Karyawan menerima link, bukan akun atau password dari User Induk. Sistem tidak menampilkan apakah email tujuan sudah memiliki akun: penerima memilih **Buat akun** atau **Masuk**. Akun baru memverifikasi email tujuan terlebih dahulu, lalu melengkapi profil, kata sandi, dan persetujuan dari konteks undangan, tanpa memilih ruang kerja atau peran.
+Karyawan menerima link, bukan akun atau password dari User Induk. Sistem tidak menampilkan apakah email tujuan sudah memiliki akun: penerima memilih **Buat akun** atau **Masuk**. Sejak V2, kapabilitas undangan yang valid dan terikat email menjadi bukti alamat: akun baru langsung melengkapi profil, kata sandi, dan persetujuan dari konteks undangan tanpa langkah verifikasi terpisah dan tanpa memilih ruang kerja atau peran (urutan revisi pertama “verifikasi lalu profil” superseded). Pemeriksaan ketidakcocokan email, validitas, replay, kursi, paket, dan izin tetap berlaku.
 
 ```mermaid
 flowchart TD
     EMP_START([Calon Karyawan membuka link undangan]) --> EMP_TOKEN{"Token tersedia, belum digunakan, dan belum kedaluwarsa?"}
     EMP_TOKEN -- "Tidak" --> EMP_INVALID[Tampilkan undangan tidak valid atau kedaluwarsa]
     EMP_TOKEN -- "Ya" --> EMP_ACCOUNT{"Pilihan penerima: Buat akun atau Masuk"}
-    EMP_ACCOUNT -- "Buat akun" --> EMP_REGISTER[Verifikasi email tujuan yang terkunci]
+    EMP_ACCOUNT -- "Buat akun" --> EMP_REGISTER[Email undangan terkunci; undangan valid sebagai bukti alamat]
     EMP_REGISTER --> EMP_VERIFY[Profil, kata sandi, dan persetujuan tanpa ruang kerja]
     EMP_VERIFY --> EMP_CONTINUE[Lanjutkan kembali konteks undangan]
     EMP_ACCOUNT -- "Masuk" --> EMP_LOGIN[Login dua langkah atau lanjutkan dengan akun aktif]

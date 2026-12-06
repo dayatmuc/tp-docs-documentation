@@ -36,7 +36,7 @@ Identitas akun pribadi User Induk, Karyawan, dan Administrator.
 | `email` | Email login unik dan telah dinormalisasi |
 | `full_name`, `phone` | Informasi pribadi |
 | `status` | `PENDING_VERIFICATION`, `ACTIVE`, `SUSPENDED`, atau `DEACTIVATED` |
-| `email_verified_at` | Waktu verifikasi email; akun pengguna reguler hanya dibuat setelah email terverifikasi pada registrasi progresif |
+| `email_verified_at` | Waktu verifikasi email. Sejak V2 boleh `NULL` setelah registrasi publik selesai; diisi saat tautan verifikasi dikonsumsi, termasuk verifikasi terlambat. Untuk Karyawan baru dapat diisi dari bukti undangan valid yang terikat email. *(Revisi pertama: akun reguler hanya dibuat setelah email terverifikasi; superseded oleh AUTH-V2-1.)* |
 | `locale`, `timezone` | Preferensi penyajian |
 | `deleted_at` | Soft delete akun |
 
@@ -60,10 +60,10 @@ Role Administrator tidak disimpan pada `memberships`. Administrator merupakan ro
 
 | Tabel | Fungsi | Constraint utama |
 | --- | --- | --- |
-| `registration_sessions` | Sesi registrasi terbatas: mode `PUBLIC`/`INVITATION`, state `EMAIL_PENDING` → `EMAIL_VERIFIED` → `PROFILE_READY` → `COMPLETED` (atau `EXPIRED`), email ternormalisasi, generasi verifikasi, undangan terikat, draft nonrahasia (nama, jenis ruang kerja, nama perusahaan), user hasil, versi, dan expiry | `session_token_hash` unik; perubahan email menaikkan `verification_generation`; email undangan tidak dapat diubah; password tidak pernah disimpan sebagai draft |
+| `registration_sessions` | Sesi registrasi terbatas: mode `PUBLIC`/`INVITATION`, state `EMAIL_PENDING` → `PROFILE_READY` → `COMPLETED` (atau `EXPIRED`) dengan `EMAIL_VERIFIED` bukan lagi prasyarat profil (V2), email ternormalisasi, generasi verifikasi, `email_verified_at` draft yang independen dari state, undangan terikat, draft nonrahasia (nama, jenis ruang kerja, nama perusahaan), user hasil, versi, dan expiry | `session_token_hash` unik; perubahan email menaikkan `verification_generation`; email undangan tidak dapat diubah; password tidak pernah disimpan sebagai draft |
 | `policy_consents` | Bukti persetujuan Ketentuan Layanan dan Kebijakan Privasi per versi dan waktu | Satu baris per persetujuan; versi dokumen belum tersedia |
 
-Langkah kontrak frontend (`RegistrationStep`) `email`, `verification`, `profile`, `workspace`, `success` dipetakan ke state di atas oleh backend kelak. Konstanta kontrak: password minimal 12 karakter, tautan verifikasi dan reset 30 menit, cooldown kirim ulang 60 detik, undangan 7 hari.
+Langkah kontrak frontend V2 (`RegistrationStep`) `email`, `profile`, `workspace`, `success` (invitee: `profile`, `success`) dipetakan ke state di atas oleh backend kelak. Langkah `verification` revisi pertama superseded; status verifikasi email terpisah dari langkah, dan `verificationRequired` bukan gerbang universal registrasi atau login. Pembatalan bukti saat email diubah, masa berlaku token, dan perlindungan replay tetap persyaratan keamanan backend. Konstanta kontrak: password minimal 12 karakter, tautan verifikasi dan reset 30 menit, cooldown kirim ulang 60 detik, undangan 7 hari.
 
 ### 3.4 Akun, konteks, membership, dan role platform
 
@@ -100,7 +100,7 @@ Aturan yang perlu ditegakkan melalui service dan transaction:
 
 | Tabel | Fungsi | Constraint utama |
 | --- | --- | --- |
-| `personal_workspaces` | Ruang kerja pribadi minimal milik satu user (AUTH-K2) | `owner_user_id` unik; tanpa `organization_id`; tanpa membership, langganan, kuota, atau dokumen |
+| `personal_workspaces` | Ruang kerja pribadi minimal milik satu user (AUTH-K2). Sejak V2 tujuan pengguna individu adalah `/dashboard`; tidak ada data atau endpoint status akses pribadi | `owner_user_id` unik; tanpa `organization_id`; tanpa membership, langganan, kuota, atau dokumen |
 
 Pemetaan migrasi kelak: tabel bersifat aditif; akun lama tidak dibuatkan ruang kerja pribadi secara otomatis; status verifikasi hanya di-backfill dari bukti tepercaya; data organisasi, membership, dan audit lama tidak diubah. Dokumen dan penagihan pribadi memerlukan model tenant ruang kerja terpisah dan bukan bagian dari migrasi ini.
 
@@ -421,6 +421,7 @@ Tidak setiap kotak pada business flow harus menjadi tabel. Aktivitas berikut mer
 | Mata uang selain IDR | Pending payment-provider validation |
 | Selisih engine: dokumen PostgreSQL vs kode Prisma MySQL | Terbuka; tidak diubah oleh pekerjaan autentikasi |
 | Skema `registration_sessions`, `policy_consents`, `personal_workspaces` | Diusulkan; ditunda ke follow-up backend |
+| Kebijakan sesi dan entitlement untuk akun reguler yang belum terverifikasi (V2) | Ditunda ke follow-up backend; pengingat verifikasi dalam aplikasi juga ditunda |
 | URL dan versi Ketentuan Layanan / Kebijakan Privasi | Menunggu input legal |
 | Model tenant untuk dokumen dan penagihan pribadi | Cakupan masa depan terpisah |
 

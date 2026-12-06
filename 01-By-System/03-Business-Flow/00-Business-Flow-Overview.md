@@ -4,7 +4,7 @@
 
 Dokumen ini memberikan gambaran tingkat tinggi perjalanan aktor TP Docs, yaitu **User Induk**, **Karyawan**, **pengguna individu**, dan **Administrator**, sejak mengakses sistem sampai menyelesaikan aktivitas dan keluar dari sistem.
 
-> **Revisi 6 Desember 2026 (keputusan AUTH-K1 s/d AUTH-K6, [PRD §11](../01-Requirements/PRD.md#11-keputusan-autentikasi-dan-onboarding-6-desember-2026)).** Gerbang masuk pengguna reguler kini memakai registrasi progresif (email → verifikasi → profil → ruang kerja) dan login dua langkah tanpa MFA reguler. MFA Administrator tidak berubah. Milestone saat ini adalah UI di atas mock adapter; penegakan keamanan adalah follow-up backend. Rincian: [01-Authentication.md](./01-Authentication.md).
+> **Revisi 6 Desember 2026 (keputusan AUTH-K1 s/d AUTH-K6, [PRD §11](../01-Requirements/PRD.md#11-keputusan-autentikasi-dan-onboarding-6-desember-2026)).** Gerbang masuk pengguna reguler kini memakai registrasi progresif dan login dua langkah tanpa MFA reguler. Sejak revisi V2 ([PRD §11.4](../01-Requirements/PRD.md#114-revisi-v2-6-desember-2026)) urutannya **email → profil → ruang kerja → selesai**: verifikasi email dikirim di latar belakang dan tidak memblokir, undangan valid menjadi bukti alamat Karyawan, dan pengguna individu diarahkan ke `/dashboard`. MFA Administrator tidak berubah. Milestone saat ini adalah UI di atas mock adapter; penegakan keamanan adalah follow-up backend. Rincian: [01-Authentication.md](./01-Authentication.md).
 
 Overview hanya menampilkan proses utama, titik keputusan, hasil alternatif, dan perpindahan tanggung jawab antarpihak. Rincian validasi field, aturan status, proses background, serta exception teknis dijelaskan dalam dokumen business flow terpisah.
 
@@ -42,7 +42,7 @@ Alur utama dimulai dari login dan pembukaan atau pembuatan Local File. User Indu
 ```mermaid
 flowchart TD
     UI_START([Mulai]) --> UI_ACCOUNT{"Sudah memiliki akun?"}
-    UI_ACCOUNT -- "Tidak" --> UI_REGISTER[Email lalu verifikasi email]
+    UI_ACCOUNT -- "Tidak" --> UI_REGISTER[Email; tautan verifikasi dikirim di latar belakang]
     UI_REGISTER --> UI_VERIFY[Profil, kata sandi, persetujuan, dan nama perusahaan saja]
     UI_VERIFY --> UI_PLAN[Akun siap; pilih paket tanpa hak berbayar otomatis]
     UI_PLAN --> UI_DASHBOARD
@@ -127,7 +127,7 @@ flowchart TD
     SUB_LINK --> SUB_SEND[Sistem mengirim link undangan]
     SUB_SEND -. "handoff ke Karyawan" .-> SUB_OPEN[Karyawan membuka link undangan]
     SUB_OPEN --> SUB_HAS_ACCOUNT{"Karyawan sudah memiliki akun?"}
-    SUB_HAS_ACCOUNT -- "Tidak" --> SUB_REGISTER[Karyawan registrasi dan verifikasi email]
+    SUB_HAS_ACCOUNT -- "Tidak" --> SUB_REGISTER[Karyawan registrasi profil; undangan valid sebagai bukti alamat]
     SUB_REGISTER --> SUB_AUTH
     SUB_HAS_ACCOUNT -- "Ya" --> SUB_AUTH[Karyawan login atau melanjutkan dengan akun]
     SUB_AUTH --> SUB_MATCH{"Email akun sama dengan email undangan?"}
@@ -209,7 +209,7 @@ flowchart TD
 flowchart TD
     UK_START([Menerima Link Undangan dari User Induk]) --> UK_OPEN[Membuka link undangan]
     UK_OPEN --> UK_ACCOUNT{"Pilihan penerima: Buat akun atau Masuk"}
-    UK_ACCOUNT -- "Buat akun" --> UK_REGISTER[Verifikasi email tujuan undangan]
+    UK_ACCOUNT -- "Buat akun" --> UK_REGISTER[Email undangan terkunci; undangan valid sebagai bukti alamat]
     UK_REGISTER --> UK_VERIFY[Profil, kata sandi, dan persetujuan tanpa pilihan ruang kerja]
     UK_VERIFY --> UK_CONTINUE[Melanjutkan kembali ke link undangan]
     UK_ACCOUNT -- "Masuk" --> UK_LOGIN[Login dua langkah dengan akun pribadi]
@@ -255,20 +255,21 @@ flowchart TD
 
 ## 4A. Overview Business Flow — Pengguna Individu
 
-Pengguna individu memilih **Untuk individu** saat registrasi publik. Alurnya berhenti pada status akses ruang kerja pribadi; tidak ada organisasi, membership, paket berbayar, atau dokumen ([Use Case Individu](../02-Use-Case/Individual.md)).
+Pengguna individu memilih **Untuk individu** saat registrasi publik. Setelah selesai, pengguna diarahkan ke `/dashboard` (AUTH-V2-3); halaman status akses pribadi revisi pertama superseded. Tujuan ini tidak memberi hak apa pun; tidak ada organisasi, membership, paket berbayar, atau dokumen ([Use Case Individu](../02-Use-Case/Individual.md)).
 
 ```mermaid
 flowchart TD
     UP_START([Mulai]) --> UP_ACCOUNT{"Sudah memiliki akun?"}
-    UP_ACCOUNT -- "Tidak" --> UP_EMAIL[Email lalu verifikasi email]
+    UP_ACCOUNT -- "Tidak" --> UP_EMAIL[Email; tautan verifikasi dikirim di latar belakang]
     UP_EMAIL --> UP_PROFILE[Profil, kata sandi, dan persetujuan]
     UP_PROFILE --> UP_CHOICE[Pilih Untuk individu]
     UP_CHOICE --> UP_READY[Akun Anda siap! dengan Ruang kerja pribadi]
     UP_ACCOUNT -- "Ya" --> UP_LOGIN[Login dua langkah]
-    UP_READY --> UP_STATUS[Ruang kerja pribadi Anda siap.]
-    UP_LOGIN --> UP_STATUS
-    UP_STATUS --> UP_LIMIT[Dokumen serta langganan dan tagihan belum tersedia]
+    UP_READY --> UP_DASH["/dashboard"]
+    UP_LOGIN --> UP_DASH
+    UP_DASH --> UP_LIMIT[Tanpa organisasi, dokumen, atau langganan dan tagihan]
     UP_LIMIT --> UP_END([Selesai])
+    UP_EMAIL -. "kapan saja" .-> UP_VERIFY["/verify-email: verifikasi terlambat tidak mengulang registrasi"]
 ```
 
 ## 5. Overview Business Flow — Administrator
